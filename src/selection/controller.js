@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { getCatalogItem } from "../catalog/index.js";
 import { EBOX_FLOOR_Y } from "../layout.js";
 import { createFromFactory } from "../models/factories.js";
+import { attachTerminalHandles } from "../lib/terminalUtils.ts";
 import { railLabel } from "../placement/uvRails.js";
 import { setState, state } from "../state.js";
 import { toMm } from "../units.js";
@@ -319,6 +320,7 @@ export function createSelectionController({
     applyPose(object, pose);
     object.userData.placed = true;
     object.userData.catalogId = item.id;
+    attachTerminalHandles(object);
     selectObject(object);
     setState({
       selectedCatalogId: null,
@@ -445,6 +447,7 @@ export function createSelectionController({
       }
       factoryObject.userData.placed = true;
       factoryObject.userData.catalogId = item.id;
+      attachTerminalHandles(factoryObject);
       selectObject(factoryObject);
       setState({
         selectedCatalogId: null,
@@ -529,5 +532,6 @@ export function replaceFromCatalog(selection, catalogId, pose) {
   if (!item?.placeable) return false;
   const object = createFromFactory(item.factory, factoryOptsFromState(item));
   if (!object) return false;
+  attachTerminalHandles(object);
   return selection.applyMoveOrReplace(pose, object, item);
 }

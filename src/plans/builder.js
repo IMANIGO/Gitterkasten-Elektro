@@ -1,5 +1,6 @@
 import { createFromFactory } from "../models/factories.js";
 import { getCatalogItem } from "../catalog/index.js";
+import { attachTerminalHandles } from "../lib/terminalUtils.ts";
 import { mountDemoProtectionLineup } from "../placement/mountOnUv.js";
 import { setState } from "../state.js";
 import { poseFromPlanPlacement } from "./poseFromPlan.js";
@@ -49,6 +50,7 @@ export function buildPlanInScene(plan, placedRoot) {
       feedback: pose.feedback,
       planTag: p.tag,
     };
+    attachTerminalHandles(object);
     if (p.tag) {
       object.userData.name = `${object.userData.name || item.label} (${p.tag})`;
     }
