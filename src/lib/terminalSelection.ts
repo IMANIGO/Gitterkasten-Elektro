@@ -1,7 +1,12 @@
 import * as THREE from "three";
 import { setState, state } from "../state.js";
+import { getComponentDefinition } from "../data/components.ts";
+import {
+  findObjectByInstanceId,
+} from "./circuitScene.ts";
 import {
   findTerminalHandleRoot,
+  getTerminalWorldPosition,
   parseTerminalKey,
   resetTerminalFeedback,
   syncTerminalHandlesOnPlaced,
@@ -12,25 +17,39 @@ import {
  * Eindeutige Klemmen-Auswahl über instanceId:terminalId
  * mit sichtbarem Hover- und Klick-Feedback.
  *
- * Aktiv in Modus "verdrahtung" (primär) und zusätzlich in
- * "betriebsmittel"/"ansicht", wenn ein Handle getroffen wird —
- * bestehende Geräte-Auswahl bleibt unangetastet, solange kein Handle hit.
+ * Im Modus "verdrahtung": 1. Klemme = Start, 2. Klemme = Ziel → Leitung mit fromKey/toKey.
+ * Flächen-Klick-Verdrahtung bleibt als Rückfall im Wiring-Layer aktiv.
  */
 export function createTerminalSelection({
   canvas,
   camera,
   placedRoot,
   getUvView,
+  wiring,
 }: {
   canvas: HTMLCanvasElement;
   camera: THREE.Camera;
   placedRoot: THREE.Object3D;
-  getUvView?: (() => { isActive?: () => boolean; getDisplayRoot?: () => THREE.Object3D; remapHit?: (hit: THREE.Intersection) => THREE.Intersection } | null) | null;
+  getUvView?: (() => {
+    isActive?: () => boolean;
+    getDisplayRoot?: () => THREE.Object3D;
+    remapHit?: (hit: THREE.Intersection) => THREE.Intersection;
+  } | null) | null;
+  wiring?: {
+    addTerminalWire?: (opts: {
+      fromKey: string;
+      toKey: string;
+      fromPos: THREE.Vector3;
+      toPos: THREE.Vector3;
+    }) => unknown;
+  } | null;
 }) {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let hoveredKey: string | null = null;
   let selectedKey: string | null = null;
+  /** Erste Klemme einer Klemmen-Verdrahtung */
+  let draftFromKey: string | null = null;
   let downPos: { x: number; y: number } | null = null;
 
   function uvView() {
@@ -66,10 +85,11 @@ export function createTerminalSelection({
   }
 
   function applyFeedback() {
-    resetTerminalFeedback(placedRoot, selectedKey, hoveredKey);
+    const highlight = draftFromKey || selectedKey;
+    resetTerminalFeedback(placedRoot, highlight, hoveredKey);
     const view = uvView();
     const displayRoot = view?.isActive?.() ? view.getDisplayRoot?.() : null;
-    if (displayRoot) resetTerminalFeedback(displayRoot, selectedKey, hoveredKey);
+    if (displayRoot) resetTerminalFeedback(displayRoot, highlight, hoveredKey);
   }
 
   function publishState(extra: Record<string, unknown> = {}) {
@@ -78,21 +98,82 @@ export function createTerminalSelection({
     setState({
       selectedTerminalKey: selectedKey,
       hoveredTerminalKey: hoveredKey,
-      selectedTerminalLabel: selected
-        ? selectedKey
-        : null,
+      selectedTerminalLabel: selected ? selectedKey : null,
       hoveredTerminalLabel: hovered ? hoveredKey : null,
+      wireDraftFromKey: draftFromKey,
       ...extra,
     });
   }
 
+  function worldPosForKey(key: string): THREE.Vector3 | null {
+    const parsed = parseTerminalKey(key);
+    if (!parsed) return null;
+    const object = findObjectByInstanceId(placedRoot, parsed.instanceId);
+    if (!object) return null;
+    const def = getComponentDefinition(
+      object.userData?.catalogId ||
+        object.userData?.definitionId ||
+        object.userData?.id,
+    );
+    const term = def?.terminals.find((t) => t.id === parsed.terminalId);
+    if (!term) return null;
+    return getTerminalWorldPosition(object, term);
+  }
+
+  function tryConnect(fromKey: string, toKey: string): boolean {
+    if (!wiring?.addTerminalWire) return false;
+    const fromPos = worldPosForKey(fromKey);
+    const toPos = worldPosForKey(toKey);
+    if (!fromPos || !toPos) {
+      setState({
+        wiringFeedback: "Klemmen-Position nicht gefunden",
+      });
+      return false;
+    }
+    const run = wiring.addTerminalWire({ fromKey, toKey, fromPos, toPos });
+    return Boolean(run);
+  }
+
   function selectKey(key: string | null) {
+    // Verdrahtung: Zwei-Klick Start → Ziel
+    if (state.mode === "verdrahtung" && key) {
+      if (!draftFromKey) {
+        draftFromKey = key;
+        selectedKey = key;
+        applyFeedback();
+        publishState({
+          wiringFeedback: `Startklemme ${key} — jetzt Zielklemme wählen`,
+        });
+        return;
+      }
+      if (key === draftFromKey) {
+        selectedKey = key;
+        applyFeedback();
+        publishState({
+          wiringFeedback: `Startklemme ${key} — andere Zielklemme wählen`,
+        });
+        return;
+      }
+      const fromKey = draftFromKey;
+      const connected = tryConnect(fromKey, key);
+      draftFromKey = null;
+      selectedKey = connected ? null : key;
+      applyFeedback();
+      if (!connected) {
+        publishState({
+          wiringFeedback: `Leitung ${fromKey} → ${key} fehlgeschlagen`,
+        });
+      } else {
+        publishState();
+      }
+      return;
+    }
+
     selectedKey = key;
+    if (!key) draftFromKey = null;
     applyFeedback();
     publishState({
-      wiringFeedback: key
-        ? `Klemme ${key} ausgewählt`
-        : state.wiringFeedback,
+      wiringFeedback: key ? `Klemme ${key} ausgewählt` : state.wiringFeedback,
     });
   }
 
@@ -155,8 +236,10 @@ export function createTerminalSelection({
 
     const handle = pickHandle(event);
     if (!handle) {
-      if (state.mode === "verdrahtung" && selectedKey) {
+      if (state.mode === "verdrahtung" && (selectedKey || draftFromKey)) {
+        draftFromKey = null;
         selectKey(null);
+        setState({ wiringFeedback: "Klemmen-Auswahl verworfen · Flächen-Pfad möglich" });
       }
       return;
     }
@@ -184,10 +267,17 @@ export function createTerminalSelection({
   return {
     getSelectedKey: () => selectedKey,
     getHoveredKey: () => hoveredKey,
+    getDraftFromKey: () => draftFromKey,
     selectTerminal(instanceId: string, terminalId: string) {
       selectKey(terminalKey(instanceId, terminalId));
     },
+    /** Programmatic connect (tests) */
+    connectKeys(fromKey: string, toKey: string) {
+      draftFromKey = fromKey;
+      selectKey(toKey);
+    },
     clearSelection() {
+      draftFromKey = null;
       selectKey(null);
     },
     refreshHandles() {

@@ -15,6 +15,15 @@ import { bindUi } from "./ui/bindUi.js";
 import { createWiringLayer } from "./wiring/index.js";
 import { createTerminalSelection } from "./lib/terminalSelection.ts";
 import {
+  formatCircuitCheckSummary,
+  validateCircuit,
+} from "./lib/circuitValidator.ts";
+import {
+  collectKeyedWires,
+  collectPlacedComponents,
+  collectTerminalWorldPositions,
+} from "./lib/circuitScene.ts";
+import {
   attachTerminalHandles,
   getTerminalWorldPosition,
   syncTerminalHandlesOnPlaced,
@@ -94,7 +103,35 @@ const terminalSelection = createTerminalSelection({
   camera,
   placedRoot,
   getUvView: () => uvIsolate,
+  wiring,
 });
+
+/** Client-seitiger Graph-Check + Verschnitt (UI / Konsole). */
+function runCircuitCheck(options = {}) {
+  const components = collectPlacedComponents(placedRoot);
+  const wires = collectKeyedWires(wiring.wires);
+  const keys = wires.flatMap((w) => [w.fromKey, w.toKey]);
+  const terminalWorldPositions = collectTerminalWorldPositions(placedRoot, keys);
+  const result = validateCircuit({
+    components,
+    wires,
+    terminalWorldPositions,
+    requiredConnections: options.requiredConnections,
+    forbiddenConnections: options.forbiddenConnections,
+  });
+  const summary = formatCircuitCheckSummary(result);
+  setState({
+    circuitCheckResult: result,
+    circuitCheckSummary: summary,
+    wiringFeedback:
+      state.mode === "verdrahtung" ? summary : state.wiringFeedback,
+    placementFeedback:
+      state.mode === "aufmass" || state.mode === "betriebsmittel"
+        ? summary
+        : state.placementFeedback,
+  });
+  return result;
+}
 
 const importedPlans = [];
 /** @type {'live' | string} */
@@ -175,7 +212,7 @@ function applyPreset(id, opts) {
   return true;
 }
 
-bindUi({ applyPreset, takeoff, selection, plansApi });
+bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCheck });
 
 window.addEventListener(
   "keydown",
@@ -234,6 +271,10 @@ window.__pruefwand = {
   syncTerminalHandlesOnPlaced,
   getTerminalWorldPosition,
   terminalKey,
+  validateCircuit,
+  runCircuitCheck,
+  formatCircuitCheckSummary,
+  collectPlacedComponents: () => collectPlacedComponents(placedRoot),
   plansApi,
   state,
   setState,

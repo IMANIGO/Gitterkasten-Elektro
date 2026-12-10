@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5173",
     "test:terminals": "node --experimental-strip-types scripts/test-terminals.mjs",
+    "test:circuit": "node --experimental-strip-types scripts/test-circuit-validator.mjs",
     "deploy": "npm run build && wrangler deploy",
     "deploy:temporary": "npm run build && wrangler deploy --temporary"
   },

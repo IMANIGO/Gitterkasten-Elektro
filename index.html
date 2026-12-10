@@ -76,6 +76,10 @@
             </select>
           </label>
           <p class="cable-preview" id="cable-preview"></p>
+          <button type="button" id="btn-circuit-check" class="circuit-check-btn">
+            Schaltung prüfen
+          </button>
+          <p class="circuit-check-result" id="circuit-check-result" hidden></p>
         </div>
         <div class="library-body" id="library-body"></div>
         <footer class="library-foot">
@@ -144,6 +148,10 @@
       <aside class="takeoff-card" id="takeoff-card" hidden>
         <p class="kicker">Aufmaß</p>
         <p class="name" id="takeoff-summary"></p>
+        <button type="button" id="btn-circuit-check-takeoff" class="circuit-check-btn">
+          Schaltung prüfen · Verschnitt
+        </button>
+        <p class="circuit-check-result" id="circuit-check-result-takeoff" hidden></p>
         <p class="kicker takeoff-sub">Stückliste</p>
         <ul id="takeoff-list"></ul>
         <p class="kicker takeoff-sub">Leitungen</p>
