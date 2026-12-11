@@ -7,6 +7,7 @@ import {
 import {
   findTerminalHandleRoot,
   getTerminalWorldPosition,
+  listTerminalHandles,
   parseTerminalKey,
   resetTerminalFeedback,
   syncTerminalHandlesOnPlaced,
@@ -26,6 +27,7 @@ export function createTerminalSelection({
   placedRoot,
   getUvView,
   wiring,
+  controls,
 }: {
   canvas: HTMLCanvasElement;
   camera: THREE.Camera;
@@ -43,17 +45,40 @@ export function createTerminalSelection({
       toPos: THREE.Vector3;
     }) => unknown;
   } | null;
+  controls?: { enabled: boolean } | null;
 }) {
   const raycaster = new THREE.Raycaster();
+  // Kleine Handles besser treffen
+  raycaster.params.Points = { threshold: 0.01 };
   const pointer = new THREE.Vector2();
   let hoveredKey: string | null = null;
   let selectedKey: string | null = null;
   /** Erste Klemme einer Klemmen-Verdrahtung */
   let draftFromKey: string | null = null;
   let downPos: { x: number; y: number } | null = null;
+  let downOnHandle = false;
+  let controlsWasEnabled: boolean | null = null;
 
   function uvView() {
     return typeof getUvView === "function" ? getUvView() : getUvView;
+  }
+
+  function collectHandleTargets(): THREE.Object3D[] {
+    // sync ist idempotent (bestehende Handles werden nicht neu gebaut)
+    syncTerminalHandlesOnPlaced(placedRoot);
+    const view = uvView();
+    const roots: THREE.Object3D[] = [placedRoot];
+    const displayRoot =
+      view?.isActive?.() ? view.getDisplayRoot?.() || null : null;
+    if (displayRoot) {
+      syncTerminalHandlesOnPlaced(displayRoot);
+      roots.push(displayRoot);
+    }
+    const handles: THREE.Object3D[] = [];
+    for (const root of roots) {
+      handles.push(...listTerminalHandles(root));
+    }
+    return handles;
   }
 
   function setPointer(event: PointerEvent) {
@@ -63,16 +88,14 @@ export function createTerminalSelection({
   }
 
   function pickHandle(event: PointerEvent): THREE.Object3D | null {
-    syncTerminalHandlesOnPlaced(placedRoot);
     setPointer(event);
     raycaster.setFromCamera(pointer, camera);
     const view = uvView();
-    const targets: THREE.Object3D[] = [placedRoot];
-    const displayRoot =
-      view?.isActive?.() ? view.getDisplayRoot?.() || null : null;
-    if (displayRoot) targets.push(displayRoot);
+    const handles = collectHandleTargets();
+    if (!handles.length) return null;
 
-    const hits = raycaster.intersectObjects(targets, true).map((hit) => {
+    // Nur Handles raycasten — Bauteil-Gehäuse verdeckt die Klemme nicht mehr.
+    const hits = raycaster.intersectObjects(handles, true).map((hit) => {
       if (!view?.isActive?.() || !view.remapHit) return hit;
       return view.remapHit(hit);
     });
@@ -103,6 +126,12 @@ export function createTerminalSelection({
       wireDraftFromKey: draftFromKey,
       ...extra,
     });
+  }
+
+  function debugLog(msg: string, detail?: unknown) {
+    if (typeof console !== "undefined") {
+      console.debug(`[klemmen] ${msg}`, detail ?? "");
+    }
   }
 
   function worldPosForKey(key: string): THREE.Vector3 | null {
@@ -141,6 +170,7 @@ export function createTerminalSelection({
         draftFromKey = key;
         selectedKey = key;
         applyFeedback();
+        debugLog("start", key);
         publishState({
           wiringFeedback: `Startklemme ${key} — jetzt Zielklemme wählen`,
         });
@@ -159,6 +189,7 @@ export function createTerminalSelection({
       draftFromKey = null;
       selectedKey = connected ? null : key;
       applyFeedback();
+      debugLog(connected ? "wire" : "wire-fail", `${fromKey} → ${key}`);
       if (!connected) {
         publishState({
           wiringFeedback: `Leitung ${fromKey} → ${key} fehlgeschlagen`,
@@ -172,9 +203,17 @@ export function createTerminalSelection({
     selectedKey = key;
     if (!key) draftFromKey = null;
     applyFeedback();
+    debugLog("select", key);
     publishState({
       wiringFeedback: key ? `Klemme ${key} ausgewählt` : state.wiringFeedback,
     });
+  }
+
+  function restoreControls() {
+    if (controls && controlsWasEnabled !== null) {
+      controls.enabled = controlsWasEnabled;
+      controlsWasEnabled = null;
+    }
   }
 
   function onMove(event: PointerEvent) {
@@ -207,17 +246,15 @@ export function createTerminalSelection({
               meta: `${handle?.userData?.role || ""} · ${next}`,
             },
           }
-        : {},
+        : { hovered: null },
     );
   }
 
   function onDown(event: PointerEvent) {
     if (event.button !== 0) return;
     downPos = { x: event.clientX, y: event.clientY };
-  }
+    downOnHandle = false;
 
-  function onUp(event: PointerEvent) {
-    if (event.button !== 0) return;
     if (
       state.mode !== "verdrahtung" &&
       state.mode !== "betriebsmittel" &&
@@ -227,25 +264,69 @@ export function createTerminalSelection({
     }
     if (state.selectionAction === "move" || state.selectedCatalogId) return;
 
-    if (downPos) {
+    const handle = pickHandle(event);
+    if (!handle) return;
+
+    // OrbitControls darf den Klick nicht „verschlucken“
+    downOnHandle = true;
+    event.stopPropagation();
+    if (typeof event.stopImmediatePropagation === "function") {
+      event.stopImmediatePropagation();
+    }
+    if (controls) {
+      controlsWasEnabled = controls.enabled;
+      controls.enabled = false;
+    }
+  }
+
+  function onUp(event: PointerEvent) {
+    if (event.button !== 0) return;
+    const wasHandleDown = downOnHandle;
+    const start = downPos;
+    downOnHandle = false;
+    downPos = null;
+    restoreControls();
+
+    if (
+      state.mode !== "verdrahtung" &&
+      state.mode !== "betriebsmittel" &&
+      state.mode !== "ansicht"
+    ) {
+      return;
+    }
+    if (state.selectionAction === "move" || state.selectedCatalogId) return;
+
+    // Auf Handle begonnen: Orbit war aus — etwas mehr Trackpad-Toleranz.
+    // Sonst: kurzes Ziehen = Kamera-Geste, kein Klemmen-Klick.
+    const dragLimit = wasHandleDown ? 22 : 8;
+    if (start) {
       const dragged =
-        Math.hypot(event.clientX - downPos.x, event.clientY - downPos.y) > 8;
-      downPos = null;
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) > dragLimit;
       if (dragged) return;
     }
 
     const handle = pickHandle(event);
     if (!handle) {
-      if (state.mode === "verdrahtung" && (selectedKey || draftFromKey)) {
+      if (
+        state.mode === "verdrahtung" &&
+        (selectedKey || draftFromKey) &&
+        !wasHandleDown
+      ) {
         draftFromKey = null;
         selectKey(null);
-        setState({ wiringFeedback: "Klemmen-Auswahl verworfen · Flächen-Pfad möglich" });
+        setState({
+          wiringFeedback: "Klemmen-Auswahl verworfen · Flächen-Pfad möglich",
+        });
       }
       return;
     }
 
-    const key = handle.userData.terminalKey as string;
     event.stopPropagation();
+    if (typeof event.stopImmediatePropagation === "function") {
+      event.stopImmediatePropagation();
+    }
+
+    const key = handle.userData.terminalKey as string;
     selectKey(key);
   }
 
@@ -258,8 +339,10 @@ export function createTerminalSelection({
 
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerleave", onLeave);
+  // Capture: vor OrbitControls und Selection, damit Handle-Klicks gewinnen
   canvas.addEventListener("pointerdown", onDown, true);
   canvas.addEventListener("pointerup", onUp, true);
+  window.addEventListener("pointerup", restoreControls);
 
   // Initial sync
   syncTerminalHandlesOnPlaced(placedRoot);
@@ -285,10 +368,12 @@ export function createTerminalSelection({
       applyFeedback();
     },
     dispose() {
+      restoreControls();
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerleave", onLeave);
       canvas.removeEventListener("pointerdown", onDown, true);
       canvas.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointerup", restoreControls);
     },
   };
 }

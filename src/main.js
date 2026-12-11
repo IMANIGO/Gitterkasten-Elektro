@@ -104,6 +104,7 @@ const terminalSelection = createTerminalSelection({
   placedRoot,
   getUvView: () => uvIsolate,
   wiring,
+  controls,
 });
 
 /** Client-seitiger Graph-Check + Verschnitt (UI / Konsole). */

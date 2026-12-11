@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { setState } from "../state.js";
+import { setState, state } from "../state.js";
 
 const HIGHLIGHT = new THREE.Color(0xc9a227);
 
@@ -49,12 +49,25 @@ export function createInteraction(canvas, camera, scene) {
   let hovered = null;
 
   function onMove(event) {
+    // Klemmen-Hover hat Vorrang (Verdrahtung / Auswahl)
+    if (
+      state.hoveredTerminalKey ||
+      state.mode === "verdrahtung"
+    ) {
+      if (hovered) {
+        setHighlighted(hovered, false);
+        hovered = null;
+      }
+      return;
+    }
     const rect = canvas.getBoundingClientRect();
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
     const hits = raycaster.intersectObjects(scene.children, true);
-    const next = hits.length ? pickRoot(hits[0].object) : null;
+    // Terminal-Handles nicht als Geräte-Hover werten
+    const hitObj = hits.find((h) => !h.object?.userData?.isTerminalHandle && !h.object?.userData?.isTerminalPickProxy);
+    const next = hitObj ? pickRoot(hitObj.object) : null;
     if (next === hovered) return;
     setHighlighted(hovered, false);
     hovered = next;

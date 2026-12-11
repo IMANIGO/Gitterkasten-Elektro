@@ -1086,6 +1086,20 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
     if (statusMode) {
       statusMode.textContent = `Modus: ${MODE_LABELS[next.mode] || next.mode}`;
     }
+    const statusTerminal = document.getElementById("status-terminal");
+    if (statusTerminal) {
+      const term =
+        next.selectedTerminalKey ||
+        next.wireDraftFromKey ||
+        next.hoveredTerminalKey;
+      if (term) {
+        statusTerminal.hidden = false;
+        statusTerminal.textContent = `Klemme ${term}`;
+      } else {
+        statusTerminal.hidden = true;
+        statusTerminal.textContent = "";
+      }
+    }
 
     syncCoverToggle();
     syncStationSetup(next);
@@ -1097,7 +1111,13 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
     syncRcdSetup(next);
     syncRcdEdit(next);
 
-    if (next.hovered && !hasSelection && next.mode === "ansicht") {
+    if (next.hoveredTerminalKey) {
+      hoverCard.hidden = false;
+      hoverName.textContent =
+        next.hovered?.name || `Klemme ${next.hoveredTerminalKey}`;
+      hoverMeta.textContent =
+        next.hovered?.meta || next.hoveredTerminalKey;
+    } else if (next.hovered && !hasSelection && next.mode === "ansicht") {
       hoverCard.hidden = false;
       hoverName.textContent = next.hovered.name;
       hoverMeta.textContent = next.hovered.meta;
