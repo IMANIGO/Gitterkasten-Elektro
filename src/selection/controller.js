@@ -6,6 +6,10 @@ import { attachTerminalHandles } from "../lib/terminalUtils.ts";
 import { railLabel } from "../placement/uvRails.js";
 import { setState, state } from "../state.js";
 import { toMm } from "../units.js";
+import {
+  applyDeviceYaw,
+  ensureCableEntries,
+} from "../wiring/cableEntries.js";
 
 const SELECT_COLOR = new THREE.Color(0x3d8bfd);
 
@@ -290,6 +294,11 @@ export function createSelectionController({
     else placedRoot.add(object);
     object.position.set(pose.position.x, pose.position.y, pose.position.z);
     object.rotation.set(pose.rotation.x, pose.rotation.y, pose.rotation.z);
+    object.userData.baseRotation = {
+      x: pose.rotation.x,
+      y: pose.rotation.y,
+      z: pose.rotation.z,
+    };
     object.userData.placement = {
       mount: pose.mount,
       face: pose.face,
@@ -298,7 +307,10 @@ export function createSelectionController({
       feedback: pose.feedback,
       railLetter: pose.railLetter,
       rowIndex: pose.rowIndex,
+      rotation: { ...object.userData.baseRotation },
     };
+    ensureCableEntries(object);
+    applyDeviceYaw(object);
   }
 
   function moveToPose(pose) {
@@ -321,6 +333,7 @@ export function createSelectionController({
     object.userData.placed = true;
     object.userData.catalogId = item.id;
     attachTerminalHandles(object);
+    ensureCableEntries(object);
     selectObject(object);
     setState({
       selectedCatalogId: null,
@@ -399,6 +412,11 @@ export function createSelectionController({
       }
       selected.position.set(pose.position.x, pose.position.y, pose.position.z);
       selected.rotation.set(pose.rotation.x, pose.rotation.y, pose.rotation.z);
+      selected.userData.baseRotation = {
+        x: pose.rotation.x,
+        y: pose.rotation.y,
+        z: pose.rotation.z,
+      };
       selected.userData.placement = {
         mount: pose.mount,
         face: pose.face,
@@ -407,7 +425,10 @@ export function createSelectionController({
         feedback: pose.feedback,
         railLetter: pose.railLetter,
         rowIndex: pose.rowIndex,
+        rotation: { ...selected.userData.baseRotation },
       };
+      ensureCableEntries(selected);
+      applyDeviceYaw(selected);
       setSelectedHighlight(selected, true);
       setState({
         selectedCatalogId: null,
