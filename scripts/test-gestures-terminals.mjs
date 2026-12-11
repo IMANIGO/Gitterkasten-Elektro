@@ -16,14 +16,17 @@ const result = await page.evaluate(async () => {
   const pw = window.__pruefwand;
   const THREE = pw.THREE;
 
-  // --- Gesten-Swap prüfen ---
+  // --- Gesten: Pan/Rechts-Drehen + Wheel=Orbit / Pinch=Zoom ---
   const buttons = pw.controls.mouseButtons;
   const touches = pw.controls.touches;
   const gestures = {
     leftIsPan: buttons.LEFT === THREE.MOUSE.PAN,
     rightIsRotate: buttons.RIGHT === THREE.MOUSE.ROTATE,
     oneIsPan: touches.ONE === THREE.TOUCH.PAN,
-    twoIsDollyRotate: touches.TWO === THREE.TOUCH.DOLLY_ROTATE,
+    twoIsDollyPan: touches.TWO === THREE.TOUCH.DOLLY_PAN,
+    wheelRotates: pw.controls.trackpadWheelRotates === true,
+    pinchZooms: pw.controls.trackpadPinchZooms === true,
+    zoomDisabledOnControls: pw.controls.enableZoom === false,
   };
 
   // --- Gerät mit Handles platzieren ---
@@ -120,7 +123,10 @@ assert.equal(result.ok, true, result.error || "failed");
 assert.equal(result.gestures.leftIsPan, true, "LEFT should be PAN");
 assert.equal(result.gestures.rightIsRotate, true, "RIGHT should be ROTATE");
 assert.equal(result.gestures.oneIsPan, true, "ONE touch should be PAN");
-assert.equal(result.gestures.twoIsDollyRotate, true, "TWO should be DOLLY_ROTATE");
+assert.equal(result.gestures.twoIsDollyPan, true, "TWO should be DOLLY_PAN (pinch zoom)");
+assert.equal(result.gestures.wheelRotates, true, "wheel/two-finger scroll rotates orbit");
+assert.equal(result.gestures.pinchZooms, true, "pinch (ctrl+wheel) zooms");
+assert.equal(result.gestures.zoomDisabledOnControls, true, "default wheel-zoom off");
 assert.ok(result.handleCount >= 2, "need handles");
 assert.ok(result.hovered || result.selected, "hover or select should fire");
 assert.equal(result.selected, result.key, "click should select handle key");

@@ -240,22 +240,6 @@ export function setDistributionCoverVisible(root, visible) {
   return on;
 }
 
-function createDoor() {
-  const door = new THREE.Group();
-  door.name = "Tuer";
-  const leafW = UV.outerW - 8 * MM;
-  const leafH = UV.outerH - 8 * MM;
-  const mat = new THREE.MeshStandardMaterial({ color: 0xf7f4ee, roughness: 0.5, metalness: 0.04 });
-  const leaf = mesh(new THREE.BoxGeometry(leafW, leafH, 8 * MM), mat);
-  leaf.position.set(leafW / 2, 0, 5 * MM);
-  const grip = mesh(new THREE.BoxGeometry(8 * MM, 46 * MM, 6 * MM), materials.plasticBlack);
-  grip.position.set(leafW - 18 * MM, 0, 12 * MM);
-  door.add(leaf, grip);
-  door.position.set(-UV.outerW / 2 + 4 * MM, 0, UV.outerD / 2);
-  door.rotation.y = 1.15;
-  return noRay(door);
-}
-
 function createQcField(length) {
   const g = new THREE.Group();
   g.name = "Klemmenfeld";
@@ -368,7 +352,6 @@ export function createDistributionBoard({
     const field = createQcField(UV.railLength + 20 * MM);
     field.position.set(0, innerH / 2 - 42 * MM, innerBack + 16 * MM);
     root.add(field);
-    root.add(createDoor());
   }
 
   const cover = createCover(rowCenters);

@@ -5,6 +5,7 @@ import { mcbSpecKey } from "../models/mcbSpec.js";
 import { rcdSpecKey } from "../models/rcdSpec.js";
 import { rcboSpecKey } from "../models/rcboSpec.js";
 import { attachTerminalHandles } from "../lib/terminalUtils.ts";
+import { ensureCableEntries } from "../wiring/cableEntries.js";
 import { setState, state } from "../state.js";
 import { poseOnDinRail, poseOnLochblech } from "./snap.js";
 import { MM, TE } from "../units.js";
@@ -177,13 +178,16 @@ export function createPlacementController({
   function applyPoseToObject(object, pose) {
     if (pose.parent) {
       pose.parent.add(object);
-      object.position.set(pose.position.x, pose.position.y, pose.position.z);
-      object.rotation.set(pose.rotation.x, pose.rotation.y, pose.rotation.z);
     } else {
       placedRoot.add(object);
-      object.position.set(pose.position.x, pose.position.y, pose.position.z);
-      object.rotation.set(pose.rotation.x, pose.rotation.y, pose.rotation.z);
     }
+    object.position.set(pose.position.x, pose.position.y, pose.position.z);
+    object.rotation.set(pose.rotation.x, pose.rotation.y, pose.rotation.z);
+    object.userData.baseRotation = {
+      x: pose.rotation.x,
+      y: pose.rotation.y,
+      z: pose.rotation.z,
+    };
   }
 
   function onMove(event) {
@@ -358,6 +362,14 @@ export function createPlacementController({
       rowIndex: pose.rowIndex,
     };
     attachTerminalHandles(object);
+    ensureCableEntries(object);
+    if (pose.rotation) {
+      object.userData.baseRotation = {
+        x: pose.rotation.x,
+        y: pose.rotation.y,
+        z: pose.rotation.z,
+      };
+    }
 
     // Reset catalog selection after place
     clearGhost();

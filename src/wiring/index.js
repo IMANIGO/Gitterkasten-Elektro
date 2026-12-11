@@ -27,6 +27,7 @@ import {
 } from "./wireFaces.js";
 import { isSingleCoreType } from "./cableTypes.js";
 import { findHostEquipment, snapInsideHost } from "./singleCore.js";
+import { routeViaEntries } from "./cableEntries.js";
 
 const BOX_BOUNDS = {
   minX: -EBOX.width / 2 + EBOX.frame,
@@ -455,17 +456,21 @@ export function createWiringLayer({ canvas, camera, scene, controls } = {}) {
    * Leitung zwischen zwei Klemmen (fromKey/toKey) inkl. lengthMm aus Weltpositionen.
    * @param {{ fromKey: string, toKey: string, fromPos: THREE.Vector3, toPos: THREE.Vector3 }} opts
    */
-  function addTerminalWire({ fromKey, toKey, fromPos, toPos }) {
+  function addTerminalWire({ fromKey, toKey, fromPos, toPos, fromObject = null, toObject = null }) {
     if (!fromKey || !toKey || fromKey === toKey) return null;
     if (!fromPos || !toPos) return null;
 
     const a = fromPos.clone();
     const b = toPos.clone();
-    // Leichte Ausbauchung, damit der Fillet-Pfad nicht kollabiert
-    const mid = a.clone().lerp(b, 0.5);
-    mid.y += Math.min(0.02, a.distanceTo(b) * 0.08);
-
-    const pathPoints = [a, mid, b];
+    // Über Leitungseinführungen führen, falls Bauteile bekannt
+    const pathPoints =
+      fromObject || toObject
+        ? routeViaEntries(fromObject, a, toObject, b)
+        : (() => {
+            const mid = a.clone().lerp(b, 0.5);
+            mid.y += Math.min(0.02, a.distanceTo(b) * 0.08);
+            return [a, mid, b];
+          })();
     const { run, label } = finalizeRun(pathPoints, [a, b], ["terminal", "terminal"], {
       fromKey,
       toKey,

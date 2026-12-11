@@ -34,6 +34,14 @@ import {
   isSingleCoreType,
   normalizeCableSpec,
 } from "../wiring/cableTypes.js";
+import {
+  cycleEntryCount,
+  ensureCableEntries,
+  entryPolicyFor,
+  rotateDevice90,
+  setEntrySide,
+  sideLabel,
+} from "../wiring/cableEntries.js";
 
 const MODE_LABELS = {
   ansicht: "Ansicht",
@@ -481,15 +489,28 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
   let libraryView = "list";
   const libraryViewBar = document.getElementById("library-view");
   const folderOpen = new Map();
+  /** Kategorie (Gruppe) standardmäßig zugeklappt: collapsed = true */
+  const groupOpen = new Map();
+
+  function groupKey(folder, group) {
+    return `${folder?.id || "alle"}:${group.id}`;
+  }
 
   function renderLibraryGroup(group, items, folder, searching) {
-    const section = document.createElement("section");
+    const section = document.createElement("details");
     section.className = "library-group";
     section.dataset.group = group.id;
-    const title = document.createElement("h3");
+    section.dataset.collapsed = "true";
+    // Suche öffnet Treffer; sonst nur wenn explizit aufgeklappt
+    section.open = searching || groupOpen.get(groupKey(folder, group)) === true;
+    const title = document.createElement("summary");
     title.className = "library-group-title";
     title.textContent = group.label;
     section.appendChild(title);
+
+    const body = document.createElement("div");
+    body.className = "library-group-body";
+    if (libraryView === "tiles") body.classList.add("tiles-grid");
 
     for (const item of items) {
       const btn = document.createElement("button");
@@ -569,8 +590,9 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
           selectionAction: null,
         });
       });
-      section.appendChild(btn);
+      body.appendChild(btn);
     }
+    section.appendChild(body);
     return section;
   }
 
@@ -582,6 +604,10 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
     const searching = query.trim().length > 0;
     libraryBody.querySelectorAll(".library-folder").forEach((el) => {
       folderOpen.set(el.dataset.folder, el.open);
+    });
+    libraryBody.querySelectorAll(".library-group").forEach((el) => {
+      const folderId = el.closest(".library-folder")?.dataset.folder || "alle";
+      groupOpen.set(`${folderId}:${el.dataset.group}`, el.open);
     });
     libraryBody.classList.toggle("tiles", libraryView === "tiles");
     libraryBody.innerHTML = "";
@@ -607,7 +633,8 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
       const folderEl = document.createElement("details");
       folderEl.className = "library-folder";
       folderEl.dataset.folder = folder.id;
-      folderEl.open = searching || folderOpen.get(folder.id) !== false;
+      // Ordner ebenfalls standardmäßig geschlossen
+      folderEl.open = searching || folderOpen.get(folder.id) === true;
       const summary = document.createElement("summary");
       summary.className = "library-folder-title";
       summary.textContent = folder.label;
@@ -735,6 +762,66 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
     setDistributionCoverVisible(object, on);
     coverVisibleInput.checked = on;
   }
+
+  const entryForm = document.getElementById("entry-form");
+  const entrySidesEl = document.getElementById("entry-sides");
+  const btnRotate90 = document.getElementById("btn-rotate-90");
+
+  function syncEntryForm() {
+    const object = selection?.getSelected?.();
+    if (!entryForm || !entrySidesEl) return;
+    if (!object?.userData?.placed && object?.userData?.kind !== "distributionBoard") {
+      entryForm.hidden = true;
+      return;
+    }
+    // DIN-Schutzorgane ohne Gehäuse-Einführung ausblenden
+    if (object.userData?.mount === "din" || object.userData?.placement?.mount === "din") {
+      if (object.userData?.kind !== "distributionBoard") {
+        entryForm.hidden = true;
+        return;
+      }
+    }
+    const policy = entryPolicyFor(object);
+    const entries = ensureCableEntries(object);
+    entryForm.hidden = false;
+    entrySidesEl.innerHTML = "";
+    for (const side of policy.allowed) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.side = side;
+      const count = entries.counts[side] || 0;
+      btn.textContent = policy.multi
+        ? `${sideLabel(side)} (${count}/${policy.maxPerSide})`
+        : sideLabel(side);
+      btn.classList.toggle("active", count > 0);
+      btn.title = policy.multi
+        ? "Klicken: Anzahl 0–3 pro Seite"
+        : "Einführseite wählen";
+      btn.addEventListener("click", () => {
+        if (policy.multi) cycleEntryCount(object, side);
+        else setEntrySide(object, side, true);
+        syncEntryForm();
+        setState({
+          placementFeedback: `Einführung: ${ensureCableEntries(object).sides.map(sideLabel).join(", ")}`,
+        });
+      });
+      entrySidesEl.appendChild(btn);
+    }
+    if (btnRotate90) {
+      btnRotate90.hidden = !policy.canRotate90;
+      btnRotate90.textContent = `90° drehen (${entries.rotation90 * 90}°)`;
+    }
+  }
+
+  btnRotate90?.addEventListener("click", () => {
+    const object = selection?.getSelected?.();
+    if (!object) return;
+    rotateDevice90(object);
+    syncEntryForm();
+    setState({
+      placementFeedback: `Bauteil ${ensureCableEntries(object).rotation90 * 90}° gedreht`,
+    });
+  });
 
   const measurePlace = document.getElementById("measure-place");
   const moveForm = document.getElementById("measure-move");
@@ -1102,6 +1189,7 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
     }
 
     syncCoverToggle();
+    syncEntryForm();
     syncStationSetup(next);
     syncStationEdit(next);
     syncRcboSetup(next);

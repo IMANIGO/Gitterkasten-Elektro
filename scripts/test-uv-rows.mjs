@@ -65,7 +65,7 @@ const pass =
   unit.nextIndex === 7 &&
   unit.full &&
   scene.capacity.join(",") === "12,12,12" &&
-  scene.hasDoor &&
+  !scene.hasDoor &&
   scene.hasCover &&
   scene.hasField &&
   scene.lineup === 20 &&

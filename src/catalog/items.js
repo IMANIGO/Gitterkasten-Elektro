@@ -16,7 +16,7 @@ export const CATALOG_ITEMS = [
     group: "verteiler",
     label: "Unterverteilung 3-reihig",
     short: "UV 3R",
-    description: "Aufputz 3×12 TE · N-/PE-Klemmenfeld · Geräteschlitze · Tür offen",
+    description: "Aufputz 3×12 TE · N-/PE-Klemmenfeld · Geräteschlitze · ohne Tür",
     mount: "lochblech",
     te: UV.te,
     widthMm: Math.round(UV.outerW / MM),

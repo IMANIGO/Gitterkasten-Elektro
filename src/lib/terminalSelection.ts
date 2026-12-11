@@ -43,6 +43,8 @@ export function createTerminalSelection({
       toKey: string;
       fromPos: THREE.Vector3;
       toPos: THREE.Vector3;
+      fromObject?: THREE.Object3D | null;
+      toObject?: THREE.Object3D | null;
     }) => unknown;
   } | null;
   controls?: { enabled: boolean } | null;
@@ -151,6 +153,14 @@ export function createTerminalSelection({
 
   function tryConnect(fromKey: string, toKey: string): boolean {
     if (!wiring?.addTerminalWire) return false;
+    const fromParsed = parseTerminalKey(fromKey);
+    const toParsed = parseTerminalKey(toKey);
+    const fromObject = fromParsed
+      ? findObjectByInstanceId(placedRoot, fromParsed.instanceId)
+      : null;
+    const toObject = toParsed
+      ? findObjectByInstanceId(placedRoot, toParsed.instanceId)
+      : null;
     const fromPos = worldPosForKey(fromKey);
     const toPos = worldPosForKey(toKey);
     if (!fromPos || !toPos) {
@@ -159,7 +169,14 @@ export function createTerminalSelection({
       });
       return false;
     }
-    const run = wiring.addTerminalWire({ fromKey, toKey, fromPos, toPos });
+    const run = wiring.addTerminalWire({
+      fromKey,
+      toKey,
+      fromPos,
+      toPos,
+      fromObject,
+      toObject,
+    });
     return Boolean(run);
   }
 
