@@ -88,6 +88,7 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
   const presetButtons = [...document.querySelectorAll("[data-preset]")];
   const modeButtons = [...document.querySelectorAll("[data-mode]")];
   const planDocButtons = [...document.querySelectorAll("[data-plan-doc]")];
+  const setupColumn = document.getElementById("setup-column");
   const stationSetup = document.getElementById("station-setup");
   const stationEdit = document.getElementById("station-edit");
   const rcboSetup = document.getElementById("rcbo-setup");
@@ -104,6 +105,38 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
   let mcbEditKey = "";
   let rcdSetupKey = "";
   let rcdEditKey = "";
+  /** Only one detail context at a time: selection | place | takeoff | hover */
+  let placeSetupAllowed = false;
+
+  function bindCollapse(buttonId, panel) {
+    const btn = document.getElementById(buttonId);
+    if (!btn || !panel) return;
+    btn.addEventListener("click", () => {
+      const collapsed = panel.classList.toggle("is-collapsed");
+      btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      btn.textContent = collapsed ? "+" : "−";
+      btn.title = collapsed ? "Panel ausklappen" : "Panel einklappen";
+    });
+  }
+  bindCollapse("btn-collapse-selection", selectionCard);
+  bindCollapse("btn-collapse-setup", setupColumn);
+  bindCollapse("btn-collapse-takeoff", takeoffCard);
+
+  const chromeBottom = document.getElementById("chrome-bottom");
+  function syncBottomChromeHeight() {
+    if (!chromeBottom) return;
+    const narrow = window.matchMedia("(max-width: 900px)").matches;
+    if (!narrow) {
+      document.documentElement.style.removeProperty("--ui-bottom");
+      return;
+    }
+    const h = Math.ceil(chromeBottom.getBoundingClientRect().height);
+    if (h > 0) {
+      document.documentElement.style.setProperty("--ui-bottom", `${h + 8}px`);
+    }
+  }
+  window.addEventListener("resize", syncBottomChromeHeight);
+  syncBottomChromeHeight();
 
   function fillStationFields(container, slots, onChange) {
     container.innerHTML = "";
@@ -153,7 +186,10 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
 
   function syncRcboSetup(next) {
     if (!rcboSetup) return;
-    const show = next.mode === "betriebsmittel" && next.selectedCatalogId === "fils-1p";
+    const show =
+      placeSetupAllowed &&
+      next.mode === "betriebsmittel" &&
+      next.selectedCatalogId === "fils-1p";
     rcboSetup.hidden = !show;
     if (!show) {
       rcboSetupKey = "";
@@ -219,7 +255,9 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
   function syncMcbSetup(next) {
     if (!mcbSetup) return;
     const show =
-      next.mode === "betriebsmittel" && (next.selectedCatalogId === "ls-1p" || next.selectedCatalogId === "ls-3p");
+      placeSetupAllowed &&
+      next.mode === "betriebsmittel" &&
+      (next.selectedCatalogId === "ls-1p" || next.selectedCatalogId === "ls-3p");
     mcbSetup.hidden = !show;
     if (!show) {
       mcbSetupKey = "";
@@ -284,7 +322,8 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
 
   function syncRcdSetup(next) {
     if (!rcdSetup) return;
-    const show = next.mode === "betriebsmittel" && next.selectedCatalogId === "fi-4p";
+    const show =
+      placeSetupAllowed && next.mode === "betriebsmittel" && next.selectedCatalogId === "fi-4p";
     rcdSetup.hidden = !show;
     if (!show) {
       rcdSetupKey = "";
@@ -325,7 +364,10 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
 
   function syncStationSetup(next) {
     if (!stationSetup) return;
-    const show = next.mode === "betriebsmittel" && next.selectedCatalogId === "tasterblock-4";
+    const show =
+      placeSetupAllowed &&
+      next.mode === "betriebsmittel" &&
+      next.selectedCatalogId === "tasterblock-4";
     stationSetup.hidden = !show;
     if (!show) {
       stationSetupKey = "";
@@ -585,9 +627,13 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
           });
           return;
         }
+        // Catalog pick replaces any open selection detail — never stack both.
+        if (state.selectionAction !== "replace") {
+          selection?.clearSelection?.();
+        }
         setState({
           selectedCatalogId: item.id,
-          selectionAction: null,
+          selectionAction: state.selectionAction === "replace" ? "replace" : null,
         });
       });
       body.appendChild(btn);
@@ -1114,10 +1160,24 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
     }
 
     const hasSelection = !!next.selectedObjectId;
-    selectionCard.hidden =
-      !hasSelection ||
-      (next.mode !== "betriebsmittel" && next.mode !== "ansicht" && next.mode !== "plaene");
-    if (hasSelection) {
+    const selectionModes =
+      next.mode === "betriebsmittel" || next.mode === "ansicht" || next.mode === "plaene";
+    // Priority: takeoff > place-setup (incl. replace pick) > selection > hover — never stack.
+    const showTakeoff = next.mode === "aufmass";
+    const replacingWithCatalog =
+      next.selectionAction === "replace" && !!next.selectedCatalogId;
+    placeSetupAllowed =
+      !showTakeoff &&
+      next.mode === "betriebsmittel" &&
+      !!next.selectedCatalogId &&
+      next.selectionAction !== "move" &&
+      (!hasSelection || replacingWithCatalog);
+    const showSelection =
+      !showTakeoff && !placeSetupAllowed && hasSelection && selectionModes;
+
+    takeoffCard.hidden = !showTakeoff;
+    selectionCard.hidden = !showSelection;
+    if (showSelection) {
       selectionName.textContent = next.selectedLabel || "Bauteil";
       selectionDims.textContent = next.selectedPositionText || "";
     }
@@ -1131,14 +1191,10 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
     if (librarySearch) librarySearch.hidden = next.mode !== "betriebsmittel";
     if (libraryViewBar) libraryViewBar.hidden = next.mode !== "betriebsmittel";
     if (measurePlace) {
-      measurePlace.hidden = !(
-        next.mode === "betriebsmittel" &&
-        next.selectedCatalogId &&
-        next.selectionAction !== "move"
-      );
+      measurePlace.hidden = !placeSetupAllowed;
     }
     if (measurePlace && !measurePlace.hidden) syncPlaceForm();
-    if (next.selectedObjectId) syncMoveForm();
+    if (showSelection) syncMoveForm();
 
     if (next.mode === "betriebsmittel") {
       libraryTitle.textContent = "Betriebsmittel";
@@ -1199,13 +1255,26 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
     syncRcdSetup(next);
     syncRcdEdit(next);
 
-    if (next.hoveredTerminalKey) {
+    if (setupColumn) {
+      const setupVisible =
+        placeSetupAllowed &&
+        [stationSetup, rcboSetup, mcbSetup, rcdSetup, measurePlace].some(
+          (el) => el && !el.hidden,
+        );
+      setupColumn.hidden = !setupVisible;
+    }
+
+    // Hover never stacks over selection / place / takeoff.
+    const allowHover = !showSelection && !showTakeoff && !placeSetupAllowed;
+    if (!allowHover) {
+      hoverCard.hidden = true;
+    } else if (next.hoveredTerminalKey) {
       hoverCard.hidden = false;
       hoverName.textContent =
         next.hovered?.name || `Klemme ${next.hoveredTerminalKey}`;
       hoverMeta.textContent =
         next.hovered?.meta || next.hoveredTerminalKey;
-    } else if (next.hovered && !hasSelection && next.mode === "ansicht") {
+    } else if (next.hovered && next.mode === "ansicht") {
       hoverCard.hidden = false;
       hoverName.textContent = next.hovered.name;
       hoverMeta.textContent = next.hovered.meta;
@@ -1217,7 +1286,7 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
       hoverCard.hidden = true;
     }
 
-    if (next.mode === "aufmass") refreshTakeoff();
+    if (showTakeoff) refreshTakeoff();
   });
 
   return { getMode: () => state.mode, refreshTakeoff };

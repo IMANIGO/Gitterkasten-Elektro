@@ -29,12 +29,21 @@
         </nav>
       </header>
 
-      <div class="modebar" role="tablist" aria-label="Arbeitsmodus">
-        <button type="button" class="active" data-mode="ansicht">Ansicht</button>
-        <button type="button" data-mode="betriebsmittel">Betriebsmittel</button>
-        <button type="button" data-mode="verdrahtung">Verdrahtung</button>
-        <button type="button" data-mode="plaene">Pläne</button>
-        <button type="button" data-mode="aufmass">Aufmaß</button>
+      <div class="chrome-bottom" id="chrome-bottom">
+        <div class="modebar" role="tablist" aria-label="Arbeitsmodus">
+          <button type="button" class="active" data-mode="ansicht">Ansicht</button>
+          <button type="button" data-mode="betriebsmittel">Betriebsmittel</button>
+          <button type="button" data-mode="verdrahtung">Verdrahtung</button>
+          <button type="button" data-mode="plaene">Pläne</button>
+          <button type="button" data-mode="aufmass">Aufmaß</button>
+        </div>
+        <footer class="statusbar">
+          <span>E-Box 1020 × 510 × 540 mm</span>
+          <span>Lochblech · Raster 50 mm</span>
+          <span>Hutschiene TH35 · TE 18 mm</span>
+          <span id="status-mode">Modus: Ansicht</span>
+          <span id="status-terminal" hidden></span>
+        </footer>
       </div>
 
       <aside class="library-panel" id="library-panel" hidden>
@@ -87,80 +96,96 @@
         </footer>
       </aside>
 
-      <aside class="setup-column" id="setup-column">
-        <div class="station-setup" id="station-setup" hidden></div>
-        <div class="station-setup" id="rcbo-setup" hidden></div>
-        <div class="station-setup" id="mcb-setup" hidden></div>
-        <div class="station-setup" id="rcd-setup" hidden></div>
-        <form class="measure-form" id="measure-place" hidden>
-          <p id="place-form-title">Maß platzieren</p>
-          <label id="place-rail-wrap" hidden>Schiene
-            <select id="place-rail"></select>
-          </label>
-          <label><span id="place-a-label">Von links</span>
-            <input id="place-a" type="number" step="1" value="200" />
-          </label>
-          <label id="place-b-wrap"><span id="place-b-label">Von unten</span>
-            <input id="place-b" type="number" step="1" value="300" />
-          </label>
-          <button type="button" id="btn-place-measure">An Maß platzieren</button>
-        </form>
-      </aside>
-
-      <aside class="selection-card" id="selection-card" hidden>
-        <p class="kicker">Auswahl</p>
-        <p class="name" id="selection-name"></p>
-        <p class="meta" id="selection-dims"></p>
-        <div class="station-setup" id="station-edit" hidden></div>
-        <div class="station-setup" id="rcbo-edit" hidden></div>
-        <div class="station-setup" id="mcb-edit" hidden></div>
-        <div class="station-setup" id="rcd-edit" hidden></div>
-        <form class="measure-form" id="measure-move">
-          <p id="move-form-title">Maß</p>
-          <label id="move-rail-wrap" hidden>Schiene
-            <select id="move-rail"></select>
-          </label>
-          <label><span id="move-a-label">Von links</span>
-            <input id="move-a" type="number" step="1" />
-          </label>
-          <label id="move-b-wrap"><span id="move-b-label">Von unten</span>
-            <input id="move-b" type="number" step="1" />
-          </label>
-          <button type="button" id="btn-move-measure">An Maß setzen</button>
-        </form>
-        <label class="cover-toggle" id="cover-toggle" hidden>
-          <input type="checkbox" id="cover-visible" />
-          Abdeckung
-        </label>
-        <div class="entry-form" id="entry-form" hidden>
-          <p class="entry-title">Leitungseinführung</p>
-          <div class="entry-sides" id="entry-sides" role="group" aria-label="Einführseiten"></div>
-          <button type="button" class="entry-rotate" id="btn-rotate-90" hidden>90° drehen</button>
-        </div>
-        <div class="selection-actions">
-          <button type="button" id="btn-move">Verschieben</button>
-          <button type="button" id="btn-replace">Austauschen</button>
-          <button type="button" id="btn-delete" class="danger">Löschen</button>
+      <aside class="setup-column detail-panel" id="setup-column" hidden>
+        <header class="detail-panel-head">
+          <p class="kicker">Platzieren</p>
+          <button type="button" class="detail-collapse" id="btn-collapse-setup" aria-expanded="true" title="Panel einklappen">−</button>
+        </header>
+        <div class="detail-panel-body" id="setup-column-body">
+          <div class="station-setup" id="station-setup" hidden></div>
+          <div class="station-setup" id="rcbo-setup" hidden></div>
+          <div class="station-setup" id="mcb-setup" hidden></div>
+          <div class="station-setup" id="rcd-setup" hidden></div>
+          <form class="measure-form" id="measure-place" hidden>
+            <p id="place-form-title">Maß platzieren</p>
+            <label id="place-rail-wrap" hidden>Schiene
+              <select id="place-rail"></select>
+            </label>
+            <label><span id="place-a-label">Von links</span>
+              <input id="place-a" type="number" step="1" value="200" />
+            </label>
+            <label id="place-b-wrap"><span id="place-b-label">Von unten</span>
+              <input id="place-b" type="number" step="1" value="300" />
+            </label>
+            <button type="button" id="btn-place-measure">An Maß platzieren</button>
+          </form>
         </div>
       </aside>
 
-      <aside class="hover-card" id="hover-card" hidden>
+      <aside class="selection-card detail-panel" id="selection-card" hidden>
+        <header class="detail-panel-head">
+          <p class="kicker">Auswahl</p>
+          <button type="button" class="detail-collapse" id="btn-collapse-selection" aria-expanded="true" title="Panel einklappen">−</button>
+        </header>
+        <div class="detail-panel-body" id="selection-card-body">
+          <p class="name" id="selection-name"></p>
+          <p class="meta" id="selection-dims"></p>
+          <div class="station-setup" id="station-edit" hidden></div>
+          <div class="station-setup" id="rcbo-edit" hidden></div>
+          <div class="station-setup" id="mcb-edit" hidden></div>
+          <div class="station-setup" id="rcd-edit" hidden></div>
+          <form class="measure-form" id="measure-move">
+            <p id="move-form-title">Maß</p>
+            <label id="move-rail-wrap" hidden>Schiene
+              <select id="move-rail"></select>
+            </label>
+            <label><span id="move-a-label">Von links</span>
+              <input id="move-a" type="number" step="1" />
+            </label>
+            <label id="move-b-wrap"><span id="move-b-label">Von unten</span>
+              <input id="move-b" type="number" step="1" />
+            </label>
+            <button type="button" id="btn-move-measure">An Maß setzen</button>
+          </form>
+          <label class="cover-toggle" id="cover-toggle" hidden>
+            <input type="checkbox" id="cover-visible" />
+            Abdeckung
+          </label>
+          <div class="entry-form" id="entry-form" hidden>
+            <p class="entry-title">Leitungseinführung</p>
+            <div class="entry-sides" id="entry-sides" role="group" aria-label="Einführseiten"></div>
+            <button type="button" class="entry-rotate" id="btn-rotate-90" hidden>90° drehen</button>
+          </div>
+          <div class="selection-actions">
+            <button type="button" id="btn-move">Verschieben</button>
+            <button type="button" id="btn-replace">Austauschen</button>
+            <button type="button" id="btn-delete" class="danger">Löschen</button>
+          </div>
+        </div>
+      </aside>
+
+      <aside class="hover-card detail-panel" id="hover-card" hidden>
         <p class="kicker">Zeiger</p>
         <p class="name" id="hover-name"></p>
         <p class="meta" id="hover-meta"></p>
       </aside>
 
-      <aside class="takeoff-card" id="takeoff-card" hidden>
-        <p class="kicker">Aufmaß</p>
-        <p class="name" id="takeoff-summary"></p>
-        <button type="button" id="btn-circuit-check-takeoff" class="circuit-check-btn">
-          Schaltung prüfen · Verschnitt
-        </button>
-        <p class="circuit-check-result" id="circuit-check-result-takeoff" hidden></p>
-        <p class="kicker takeoff-sub">Stückliste</p>
-        <ul id="takeoff-list"></ul>
-        <p class="kicker takeoff-sub">Leitungen</p>
-        <ul id="takeoff-cables"></ul>
+      <aside class="takeoff-card detail-panel" id="takeoff-card" hidden>
+        <header class="detail-panel-head">
+          <p class="kicker">Aufmaß</p>
+          <button type="button" class="detail-collapse" id="btn-collapse-takeoff" aria-expanded="true" title="Panel einklappen">−</button>
+        </header>
+        <div class="detail-panel-body" id="takeoff-card-body">
+          <p class="name" id="takeoff-summary"></p>
+          <button type="button" id="btn-circuit-check-takeoff" class="circuit-check-btn">
+            Schaltung prüfen · Verschnitt
+          </button>
+          <p class="circuit-check-result" id="circuit-check-result-takeoff" hidden></p>
+          <p class="kicker takeoff-sub">Stückliste</p>
+          <ul id="takeoff-list"></ul>
+          <p class="kicker takeoff-sub">Leitungen</p>
+          <ul id="takeoff-cables"></ul>
+        </div>
       </aside>
 
       <aside class="plans-panel" id="plans-panel" hidden>
@@ -190,13 +215,6 @@
         </footer>
       </aside>
 
-      <footer class="statusbar">
-        <span>E-Box 1020 × 510 × 540 mm</span>
-        <span>Lochblech · Raster 50 mm</span>
-        <span>Hutschiene TH35 · TE 18 mm</span>
-        <span id="status-mode">Modus: Ansicht</span>
-        <span id="status-terminal" hidden></span>
-      </footer>
     </div>
 
     <script type="module" src="/src/main.js"></script>

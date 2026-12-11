@@ -1,6 +1,6 @@
 :root {
   --bg: #121416;
-  --panel: rgba(18, 20, 22, 0.82);
+  --panel: rgba(18, 20, 22, 0.94);
   --line: rgba(242, 240, 234, 0.12);
   --text: #f2f0ea;
   --muted: #9a958c;
@@ -8,6 +8,12 @@
   --pe: #6b8f2e;
   --n: #2f6fad;
   --font: "IBM Plex Sans", "Segoe UI", "Helvetica Neue", sans-serif;
+  --ui-gap: 16px;
+  --ui-top: 148px;
+  --ui-bottom: 44px;
+  --ui-library-w: 300px;
+  --ui-setup-w: 268px;
+  --ui-detail-w: 300px;
 }
 
 * {
@@ -45,6 +51,7 @@ body {
 .modebar,
 .hover-card,
 .library-panel,
+.setup-column,
 .takeoff-card,
 .selection-card,
 .plans-panel,
@@ -135,25 +142,90 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* Wide: children layout against #ui. Narrow: real bottom stack. */
+.chrome-bottom {
+  position: contents;
+}
+
 .modebar {
   position: absolute;
   top: 92px;
-  left: 16px;
+  left: var(--ui-gap);
+  right: auto;
+  bottom: auto;
+  z-index: 3;
 }
 
-.hover-card,
-.takeoff-card {
+/* One shared left detail slot — never stack multiple cards here. */
+.detail-panel {
   position: absolute;
-  left: 16px;
-  bottom: 48px;
-  width: 280px;
+  left: var(--ui-gap);
+  bottom: calc(var(--ui-bottom) + 8px);
+  width: min(var(--ui-detail-w), calc(100vw - 32px));
+  max-height: calc(100vh - var(--ui-top) - var(--ui-bottom) - 16px);
+  display: flex;
+  flex-direction: column;
   background: var(--panel);
   border: 1px solid var(--line);
+  overflow: hidden;
+  z-index: 2;
+}
+
+.detail-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  padding: 10px 12px 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.detail-panel-head .kicker {
+  margin: 0;
+}
+
+.detail-collapse {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: rgba(242, 240, 234, 0.06);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  flex: none;
+}
+
+.detail-collapse:hover {
+  background: rgba(242, 240, 234, 0.12);
+}
+
+.detail-panel-body {
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 10px 14px 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.detail-panel.is-collapsed .detail-panel-body {
+  display: none;
+}
+
+.detail-panel.is-collapsed {
+  max-height: none;
+}
+
+.hover-card {
   padding: 12px 16px;
 }
 
 .hover-card .name,
-.takeoff-card .name {
+.takeoff-card .name,
+.selection-card .name {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
@@ -176,45 +248,60 @@ button:disabled {
 
 .library-panel {
   position: absolute;
-  top: 148px;
-  right: 16px;
-  width: 300px;
-  max-height: calc(100vh - 200px);
+  top: var(--ui-top);
+  right: var(--ui-gap);
+  width: min(var(--ui-library-w), calc(100vw - 32px));
+  max-height: calc(100vh - var(--ui-top) - var(--ui-bottom) - 16px);
   display: flex;
   flex-direction: column;
   background: var(--panel);
   border: 1px solid var(--line);
   overflow: hidden;
+  z-index: 2;
 }
 
-/* Maß and Charakteristik sit beside the library, not over the list. */
+/* Place-setup (Charakteristik / Maß) — right of center, left of library. */
 .setup-column {
   position: absolute;
-  top: 148px;
-  right: calc(16px + 300px + 12px);
-  width: 268px;
-  max-height: calc(100vh - 200px);
+  top: var(--ui-top);
+  right: calc(var(--ui-gap) + var(--ui-library-w) + 12px);
+  left: auto;
+  bottom: auto;
+  width: min(var(--ui-setup-w), calc(100vw - var(--ui-library-w) - 48px));
+  max-height: calc(100vh - var(--ui-top) - var(--ui-bottom) - 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  z-index: 2;
+}
+
+.setup-column .detail-panel-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  overflow: auto;
-  pointer-events: none;
-  background: transparent;
-}
-
-.setup-column:not(:has(> :not([hidden]))) {
-  display: none;
 }
 
 .setup-column .station-setup,
 .setup-column .measure-form {
-  pointer-events: auto;
   flex: none;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.setup-column .station-setup:first-child,
+.setup-column .measure-form:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 
 .library-panel[hidden],
+.setup-column[hidden],
 .takeoff-card[hidden],
 .hover-card[hidden],
 .selection-card[hidden],
@@ -225,15 +312,16 @@ button:disabled {
 
 .plans-panel {
   position: absolute;
-  top: 148px;
-  right: 16px;
+  top: var(--ui-top);
+  right: var(--ui-gap);
   width: min(520px, calc(100vw - 32px));
-  max-height: calc(100vh - 200px);
+  max-height: calc(100vh - var(--ui-top) - var(--ui-bottom) - 16px);
   display: flex;
   flex-direction: column;
   background: var(--panel);
   border: 1px solid var(--line);
   overflow: hidden;
+  z-index: 2;
 }
 
 .plans-toolbar {
@@ -441,27 +529,19 @@ button:disabled {
   color: #c45c4a;
 }
 
-.selection-card {
-  position: absolute;
-  left: 16px;
-  bottom: 48px;
-  width: 300px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  padding: 12px 16px;
-}
-
-.selection-card .name {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-
 .selection-card .meta {
   margin: 6px 0 0;
   font-size: 12px;
   color: var(--muted);
   line-height: 1.4;
+}
+
+.selection-card .station-setup,
+.selection-card .measure-form {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-left: 0;
+  padding-right: 0;
 }
 
 .cover-toggle {
@@ -961,19 +1041,47 @@ button:disabled {
 
 .statusbar {
   position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 12px;
+  left: var(--ui-gap);
+  right: var(--ui-gap);
+  bottom: 10px;
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 8px 16px;
   font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
+  z-index: 3;
+  max-height: 28px;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+/* Side-by-side setup + library needs width; otherwise dock setup left. */
+@media (max-width: 1100px) {
+  .setup-column {
+    right: auto;
+    left: var(--ui-gap);
+    bottom: calc(var(--ui-bottom) + 8px);
+    top: auto;
+    width: min(var(--ui-setup-w), calc(100vw - var(--ui-library-w) - 48px));
+  }
+
+  .library-panel,
+  .plans-panel {
+    width: min(280px, calc(100vw - 32px));
+  }
 }
 
 @media (max-width: 900px) {
+  :root {
+    --ui-top: 128px;
+    --ui-bottom: 110px;
+    --ui-library-w: 260px;
+    --ui-setup-w: 260px;
+    --ui-detail-w: 260px;
+  }
+
   .topbar {
     flex-direction: column;
     align-items: stretch;
@@ -983,14 +1091,69 @@ button:disabled {
     flex-wrap: wrap;
   }
 
-  .modebar {
-    top: auto;
-    bottom: 44px;
-    left: 16px;
-    right: 16px;
+  /* Modus- und Statusleiste als getrennte Zeilen im Bottom-Stack. */
+  .chrome-bottom {
+    position: absolute;
+    left: var(--ui-gap);
+    right: var(--ui-gap);
+    bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 4;
   }
 
-  .hover-card {
-    bottom: 96px;
+  .chrome-bottom > * {
+    pointer-events: auto;
+  }
+
+  .modebar {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .statusbar {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    max-height: none;
+  }
+
+  .detail-panel,
+  .setup-column {
+    bottom: calc(var(--ui-bottom) + 8px);
+    max-height: calc(100vh - var(--ui-top) - var(--ui-bottom) - 16px);
+  }
+
+  .library-panel,
+  .plans-panel {
+    max-height: calc(100vh - var(--ui-top) - var(--ui-bottom) - 16px);
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --ui-library-w: min(100vw - 32px, 300px);
+    --ui-setup-w: min(100vw - 32px, 300px);
+    --ui-detail-w: min(100vw - 32px, 300px);
+  }
+
+  .setup-column,
+  .detail-panel {
+    width: min(300px, calc(100vw - 32px));
+  }
+
+  /* Keep the 3D scene readable: library stays right, detail/setup left. */
+  .library-panel,
+  .plans-panel {
+    width: min(240px, calc(50vw - 20px));
   }
 }
