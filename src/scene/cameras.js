@@ -37,6 +37,18 @@ export function createCamera(canvas) {
   controls.minDistance = 0.2;
   controls.maxDistance = 5;
   controls.maxPolarAngle = Math.PI * 0.495;
+  controls.screenSpacePanning = true;
+  // Trackpad/Maus: Primär ziehen = Verschieben, Rechts/Sekundär = Drehen
+  // (Zoom bleibt über Wheel / Pinch). Modifier (Ctrl/Meta/Shift) kehrt um.
+  controls.mouseButtons = {
+    LEFT: THREE.MOUSE.PAN,
+    MIDDLE: THREE.MOUSE.DOLLY,
+    RIGHT: THREE.MOUSE.ROTATE,
+  };
+  controls.touches = {
+    ONE: THREE.TOUCH.PAN,
+    TWO: THREE.TOUCH.DOLLY_ROTATE,
+  };
   controls.target.copy(PRESETS.gesamt.target);
   camera.position.copy(PRESETS.gesamt.position);
   controls.update();

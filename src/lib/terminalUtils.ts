@@ -87,39 +87,40 @@ export function toPlacedComponent(object: THREE.Object3D): PlacedComponent | nul
 }
 
 function handleMaterial(kind: "idle" | "hover" | "selected"): THREE.MeshStandardMaterial {
+  // depthTest aus: Handles bleiben über Gehäuse sichtbar und pickbar
+  const base = {
+    roughness: 0.35,
+    metalness: 0.12,
+    depthTest: false,
+    depthWrite: false,
+    transparent: true,
+  };
   if (kind === "hover") {
     return new THREE.MeshStandardMaterial({
+      ...base,
       color: HOVER_COLOR,
       emissive: HOVER_COLOR,
-      emissiveIntensity: 0.85,
-      roughness: 0.35,
-      metalness: 0.15,
-      depthTest: true,
-      transparent: true,
-      opacity: 0.95,
+      emissiveIntensity: 1.05,
+      opacity: 0.98,
     });
   }
   if (kind === "selected") {
     return new THREE.MeshStandardMaterial({
+      ...base,
       color: SELECT_COLOR,
       emissive: SELECT_COLOR,
-      emissiveIntensity: 0.95,
-      roughness: 0.3,
-      metalness: 0.2,
-      depthTest: true,
-      transparent: true,
-      opacity: 0.98,
+      emissiveIntensity: 1.15,
+      opacity: 1,
     });
   }
   return new THREE.MeshStandardMaterial({
+    ...base,
     color: IDLE_COLOR,
     emissive: IDLE_EMISSIVE,
-    emissiveIntensity: 0.35,
+    emissiveIntensity: 0.45,
     roughness: 0.45,
     metalness: 0.08,
-    depthTest: true,
-    transparent: true,
-    opacity: 0.78,
+    opacity: 0.88,
   });
 }
 
@@ -136,17 +137,28 @@ export function attachTerminalHandles(
     getComponentDefinition(object.userData?.catalogId || object.userData?.id);
   if (!def?.terminals?.length) return null;
 
-  const existing = object.getObjectByName("terminal-handles");
-  if (existing) existing.removeFromParent();
-
   const instanceId = ensureInstanceId(object);
   object.userData.definitionId = def.id;
+
+  const existing = object.getObjectByName("terminal-handles");
+  if (existing) {
+    // Bereits vorhanden und zur gleichen Instanz → nicht neu erzeugen
+    // (verhindert Hover-Flackern und kaputte Material-Referenzen beim Pick).
+    if (existing.userData?.instanceId === instanceId) {
+      object.userData.hasTerminalHandles = true;
+      return existing as THREE.Group;
+    }
+    existing.removeFromParent();
+  }
 
   const group = new THREE.Group();
   group.name = "terminal-handles";
   group.userData = { terminalHandles: true, instanceId };
+  group.renderOrder = 20;
 
-  const radius = 2.4 * MM;
+  // Sichtbare Kugel + etwas größere unsichtbare Pick-Kugel
+  const radius = 3.2 * MM;
+  const pickRadius = 5.5 * MM;
   for (const terminal of def.terminals) {
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(radius, 14, 12),
@@ -158,6 +170,7 @@ export function attachTerminalHandles(
       terminal.localPos[2],
     );
     mesh.name = `terminal:${terminal.id}`;
+    mesh.renderOrder = 21;
     const key = terminalKey(instanceId, terminal.id);
     mesh.userData = {
       pickable: true,
@@ -169,6 +182,25 @@ export function attachTerminalHandles(
       role: terminal.role,
       definitionId: def.id,
     };
+
+    const pick = new THREE.Mesh(
+      new THREE.SphereGeometry(pickRadius, 10, 8),
+      new THREE.MeshBasicMaterial({
+        visible: false,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    pick.name = `terminal-pick:${terminal.id}`;
+    pick.renderOrder = 22;
+    // Kein isTerminalHandle: findTerminalHandleRoot steigt zum sichtbaren Mesh auf
+    pick.userData = {
+      isTerminalPickProxy: true,
+      terminalKey: key,
+      instanceId,
+      terminalId: terminal.id,
+    };
+    mesh.add(pick);
     group.add(mesh);
   }
 
