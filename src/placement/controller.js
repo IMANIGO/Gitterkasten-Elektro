@@ -4,6 +4,7 @@ import { createFromFactory, createGhostFromFactory } from "../models/factories.j
 import { mcbSpecKey } from "../models/mcbSpec.js";
 import { rcdSpecKey } from "../models/rcdSpec.js";
 import { rcboSpecKey } from "../models/rcboSpec.js";
+import { attachTerminalHandles } from "../lib/terminalUtils.ts";
 import { setState, state } from "../state.js";
 import { poseOnDinRail, poseOnLochblech } from "./snap.js";
 import { MM, TE } from "../units.js";
@@ -336,6 +337,7 @@ export function createPlacementController({
     if (state.selectionAction === "replace" && selection?.getSelected()) {
       const object = createFromFactory(item.factory, factoryOpts(item));
       if (!object) return;
+      attachTerminalHandles(object);
       selection.applyMoveOrReplace(pose, object, item);
       clearGhost();
       return;
@@ -355,6 +357,7 @@ export function createPlacementController({
       railLetter: pose.railLetter,
       rowIndex: pose.rowIndex,
     };
+    attachTerminalHandles(object);
 
     // Reset catalog selection after place
     clearGhost();

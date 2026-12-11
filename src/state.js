@@ -35,6 +35,17 @@ export const state = {
   selectedPositionText: null,
   /** @type {null | 'move' | 'replace'} */
   selectionAction: null,
+  /**
+   * Eindeutige Klemmen-Keys: `${instanceId}:${terminalId}`
+   * @type {string | null}
+   */
+  selectedTerminalKey: null,
+  /** @type {string | null} */
+  hoveredTerminalKey: null,
+  /** @type {string | null} */
+  selectedTerminalLabel: null,
+  /** @type {string | null} */
+  hoveredTerminalLabel: null,
   activePlanId: null,
   /** @type {'aufbau' | 'stromlauf' | 'klemmen'} */
   planDocView: "aufbau",

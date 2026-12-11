@@ -1,5 +1,6 @@
 import { createFromFactory } from "../models/factories.js";
 import { getCatalogItem } from "../catalog/index.js";
+import { attachTerminalHandles } from "../lib/terminalUtils.ts";
 import { poseOnDinRail } from "./snap.js";
 import { MM, TE } from "../units.js";
 
@@ -63,6 +64,7 @@ export function mountCatalogOnUvRail(uvRoot, catalogId, { row = 0, teIndex = 0 }
     railLetter: pose.railLetter,
     rowIndex: pose.rowIndex,
   };
+  attachTerminalHandles(object);
   return object;
 }
 

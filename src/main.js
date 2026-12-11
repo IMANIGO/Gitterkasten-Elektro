@@ -13,6 +13,13 @@ import { createRenderer } from "./scene/renderer.js";
 import { createTakeoff } from "./takeoff/index.js";
 import { bindUi } from "./ui/bindUi.js";
 import { createWiringLayer } from "./wiring/index.js";
+import { createTerminalSelection } from "./lib/terminalSelection.ts";
+import {
+  attachTerminalHandles,
+  getTerminalWorldPosition,
+  syncTerminalHandlesOnPlaced,
+  terminalKey,
+} from "./lib/terminalUtils.ts";
 import { setState, state } from "./state.js";
 import {
   BUILTIN_PLANS,
@@ -79,6 +86,13 @@ selection = createSelectionController({
   placedRoot,
   placement,
   controls,
+  getUvView: () => uvIsolate,
+});
+
+const terminalSelection = createTerminalSelection({
+  canvas,
+  camera,
+  placedRoot,
   getUvView: () => uvIsolate,
 });
 
@@ -215,6 +229,11 @@ window.__pruefwand = {
   wiring,
   placedRoot,
   selection,
+  terminalSelection,
+  attachTerminalHandles,
+  syncTerminalHandlesOnPlaced,
+  getTerminalWorldPosition,
+  terminalKey,
   plansApi,
   state,
   setState,
