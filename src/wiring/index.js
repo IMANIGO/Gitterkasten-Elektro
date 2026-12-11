@@ -145,22 +145,18 @@ export function createWiringLayer({ canvas, camera, scene, controls } = {}) {
     }
   }
 
-  function commitRun() {
-    if (draftPoints.length < 2) {
-      draftPoints.length = 0;
-      draftFaces.length = 0;
-      clearDraftVisuals();
-      setState({ wiringFeedback: "Leitung benötigt mindestens 2 Punkte" });
-      return null;
-    }
-
+  /**
+   * Gemeinsames Finalize für Flächen-Pfad und Klemmen-zu-Klemmen.
+   * @param {{ fromKey?: string|null, toKey?: string|null, skipClamps?: boolean }} link
+   */
+  function finalizeRun(pathPoints, cornerPts, cornerFaceList, link = {}) {
     const spec = currentSpec();
-    const singleCore = isSingleCoreType(spec.typeId);
+    const singleCore = isSingleCoreType(spec.typeId) || Boolean(link.skipClamps);
     const radius = sheathDiameterM(spec.cores, spec.mm2, spec.typeId) / 2;
     const cores = coreColorsFor(spec);
     const label = formatCableSpec(spec);
 
-    const { points, length, bends } = buildFilletedPath(draftPoints, {
+    const { points, length, bends } = buildFilletedPath(pathPoints, {
       isBoxCorner: (a, b, c) => isLikelyBoxCorner(a, b, c, BOX_BOUNDS),
     });
 
@@ -176,6 +172,8 @@ export function createWiringLayer({ canvas, camera, scene, controls } = {}) {
           ? `${toMm(length)} mm · ${label} · Einzelader ohne Schellen`
           : `${toMm(length)} mm · ${label} · Schellen 70 / max 220 mm · 90° mit Schelle, R80`,
         cableSpec: { ...spec },
+        fromKey: link.fromKey || null,
+        toKey: link.toKey || null,
       };
       runGroup.add(cable);
     }
@@ -218,25 +216,45 @@ export function createWiringLayer({ canvas, camera, scene, controls } = {}) {
       });
     }
 
-    const facesUsed = [...new Set(draftFaces)];
+    const facesUsed = [...new Set(cornerFaceList)];
 
     group.add(runGroup);
     const run = {
       id: runs.length + 1,
       points: points.map((p) => p.clone()),
-      corners: draftPoints.map((p) => p.clone()),
+      corners: cornerPts.map((p) => p.clone()),
       lengthM: length,
       lengthMm: toMm(length),
       clamps,
       bends,
       face: facesUsed[0] || null,
       faces: facesUsed,
-      cornerFaces: [...draftFaces],
+      cornerFaces: [...cornerFaceList],
       group: runGroup,
       cableSpec: { ...spec },
       label,
+      fromKey: link.fromKey || null,
+      toKey: link.toKey || null,
     };
     runs.push(run);
+    return { run, singleCore, cores, clamps, facesUsed, label };
+  }
+
+  function commitRun() {
+    if (draftPoints.length < 2) {
+      draftPoints.length = 0;
+      draftFaces.length = 0;
+      clearDraftVisuals();
+      setState({ wiringFeedback: "Leitung benötigt mindestens 2 Punkte" });
+      return null;
+    }
+
+    const { run, singleCore, cores, clamps, facesUsed, label } = finalizeRun(
+      draftPoints,
+      draftPoints,
+      draftFaces,
+      {},
+    );
 
     let spacingMm = null;
     for (let i = 1; i < clamps.length; i++) {
@@ -298,6 +316,15 @@ export function createWiringLayer({ canvas, camera, scene, controls } = {}) {
       return true;
     });
     if (!hits.length) return;
+
+    // Klemmen-Handles haben Vorrang — Flächen-Verdrahtung bleibt Rückfall
+    for (const hit of hits) {
+      let o = hit.object;
+      while (o) {
+        if (o.userData?.isTerminalHandle) return;
+        o = o.parent;
+      }
+    }
 
     const specNow = currentSpec();
     if (isSingleCoreType(specNow.typeId)) {
@@ -424,10 +451,46 @@ export function createWiringLayer({ canvas, camera, scene, controls } = {}) {
     window.addEventListener("keydown", onKey);
   }
 
+  /**
+   * Leitung zwischen zwei Klemmen (fromKey/toKey) inkl. lengthMm aus Weltpositionen.
+   * @param {{ fromKey: string, toKey: string, fromPos: THREE.Vector3, toPos: THREE.Vector3 }} opts
+   */
+  function addTerminalWire({ fromKey, toKey, fromPos, toPos }) {
+    if (!fromKey || !toKey || fromKey === toKey) return null;
+    if (!fromPos || !toPos) return null;
+
+    const a = fromPos.clone();
+    const b = toPos.clone();
+    // Leichte Ausbauchung, damit der Fillet-Pfad nicht kollabiert
+    const mid = a.clone().lerp(b, 0.5);
+    mid.y += Math.min(0.02, a.distanceTo(b) * 0.08);
+
+    const pathPoints = [a, mid, b];
+    const { run, label } = finalizeRun(pathPoints, [a, b], ["terminal", "terminal"], {
+      fromKey,
+      toKey,
+      skipClamps: true,
+    });
+
+    setState({
+      wiringFeedback: `${label} · ${run.lengthMm} mm · ${fromKey} → ${toKey}`,
+      wireCount: runs.length,
+      lastWireLengthMm: run.lengthMm,
+      wireDraftFromKey: null,
+    });
+
+    draftPoints.length = 0;
+    draftFaces.length = 0;
+    draftHost = null;
+    clearDraftVisuals();
+    return run;
+  }
+
   return {
     group,
     wires: runs,
     addWire: commitRun,
+    addTerminalWire,
     /** Test/helper: append a waypoint without raycast */
     debugAppend(face, point) {
       appendWaypoint(face, point);

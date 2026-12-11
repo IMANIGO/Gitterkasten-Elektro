@@ -43,7 +43,7 @@ const MODE_LABELS = {
   aufmass: "Aufmaß",
 };
 
-export function bindUi({ applyPreset, takeoff, selection, plansApi }) {
+export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCheck }) {
   const hoverCard = document.getElementById("hover-card");
   const hoverName = document.getElementById("hover-name");
   const hoverMeta = document.getElementById("hover-meta");
@@ -624,6 +624,34 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi }) {
     }
   }
 
+  function showCircuitCheck(resultEl, result) {
+    if (!resultEl || !result) return;
+    resultEl.hidden = false;
+    const status = result.passed ? "PASS" : "FAIL";
+    const w = result.waste || {};
+    const errLines = (result.errors || [])
+      .slice(0, 4)
+      .map((e) => e.message)
+      .join(" · ");
+    resultEl.classList.toggle("is-pass", result.passed);
+    resultEl.classList.toggle("is-fail", !result.passed);
+    resultEl.textContent =
+      `${status} · Verschnitt ${w.wasteMm ?? 0} mm (${w.wastePercent ?? 0} %) · ` +
+      `Gesamt ${w.totalWithWasteMm ?? 0} mm` +
+      (errLines ? ` · ${errLines}` : "");
+  }
+
+  function triggerCircuitCheck() {
+    if (typeof runCircuitCheck !== "function") return null;
+    const result = runCircuitCheck();
+    showCircuitCheck(document.getElementById("circuit-check-result"), result);
+    showCircuitCheck(
+      document.getElementById("circuit-check-result-takeoff"),
+      result,
+    );
+    return result;
+  }
+
   function refreshTakeoff() {
     if (!takeoff) return;
     const s = takeoff.summarize();
@@ -652,6 +680,12 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi }) {
         takeoffCables.appendChild(li);
       }
     }
+    if (state.circuitCheckResult) {
+      showCircuitCheck(
+        document.getElementById("circuit-check-result-takeoff"),
+        state.circuitCheckResult,
+      );
+    }
   }
 
   presetButtons.forEach((button) => {
@@ -678,6 +712,14 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi }) {
     selection?.beginMove?.();
     document.getElementById("move-a")?.focus();
   });
+  document.getElementById("btn-circuit-check")?.addEventListener("click", () => {
+    triggerCircuitCheck();
+  });
+  document
+    .getElementById("btn-circuit-check-takeoff")
+    ?.addEventListener("click", () => {
+      triggerCircuitCheck();
+    });
   coverVisibleInput?.addEventListener("change", () => {
     const object = selection?.getSelected?.();
     if (object?.userData?.kind !== "distributionBoard") return;
@@ -1027,9 +1069,18 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi }) {
     } else if (next.mode === "verdrahtung") {
       libraryTitle.textContent = "Verdrahtung";
       libraryHint.textContent =
-        "Mantelleitung über Flächen · Einzelader nur im Betriebsmittel (Farbe, UV links Last / rechts Steuer) · Enter = fertig";
+        "Zwei Klemmen anklicken = Leitung · alternativ Flächen-Pfad · Einzelader im Betriebsmittel · Enter = fertig";
       libraryBody.hidden = true;
-      placementFeedback.textContent = next.wiringFeedback || "Leitungspfad zeichnen";
+      placementFeedback.textContent =
+        next.circuitCheckSummary ||
+        next.wiringFeedback ||
+        "Start- und Zielklemme wählen oder Leitungspfad zeichnen";
+      if (next.circuitCheckResult) {
+        showCircuitCheck(
+          document.getElementById("circuit-check-result"),
+          next.circuitCheckResult,
+        );
+      }
     }
 
     if (statusMode) {

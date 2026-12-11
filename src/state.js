@@ -46,6 +46,14 @@ export const state = {
   selectedTerminalLabel: null,
   /** @type {string | null} */
   hoveredTerminalLabel: null,
+  /** Startklemme einer laufenden Klemmen-Verdrahtung */
+  /** @type {string | null} */
+  wireDraftFromKey: null,
+  /** Letztes Ergebnis vom Schaltungs-Check (Pass/Fail + Verschnitt) */
+  /** @type {string | null} */
+  circuitCheckSummary: null,
+  /** @type {object | null} */
+  circuitCheckResult: null,
   activePlanId: null,
   /** @type {'aufbau' | 'stromlauf' | 'klemmen'} */
   planDocView: "aufbau",

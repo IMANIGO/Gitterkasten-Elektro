@@ -53,6 +53,13 @@ export interface PlacedComponent {
   position: [number, number, number];
   isEnergized: boolean;
   isPressed: boolean;
+  /**
+   * Explizite Gehäuse-Zuordnung (UV / AP-Gehäuse / E-Box).
+   * Fehlt sie, löst `resolveHousingInfo` deterministisch einen Fallback auf.
+   */
+  housingId?: string | null;
+  /** Bauteillänge entlang der Leitung (mm), optional — sonst aus TE/widthMm. */
+  lengthMm?: number | null;
 }
 
 /**

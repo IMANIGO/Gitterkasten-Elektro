@@ -405,6 +405,42 @@ button:disabled {
   text-transform: none;
 }
 
+.circuit-check-btn {
+  margin-top: 10px;
+  width: 100%;
+  border: 1px solid var(--line);
+  background: rgba(242, 240, 234, 0.06);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 10px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.circuit-check-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.circuit-check-result {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.circuit-check-result.is-pass {
+  color: var(--pe);
+}
+
+.circuit-check-result.is-fail {
+  color: #c45c4a;
+}
+
 .selection-card {
   position: absolute;
   left: 16px;
