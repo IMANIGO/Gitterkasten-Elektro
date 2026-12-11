@@ -635,7 +635,8 @@ button:disabled {
   color: var(--muted);
   background: rgba(20, 22, 24, 0.92);
   position: sticky;
-  top: 0;
+  /* unter der Ordner-Überschrift (ca. 40px) fixieren */
+  top: 40px;
   z-index: 1;
 }
 
