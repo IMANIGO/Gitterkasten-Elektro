@@ -55,6 +55,7 @@ body {
 .takeoff-card,
 .selection-card,
 .plans-panel,
+.exam-panel,
 .statusbar {
   pointer-events: auto;
 }
@@ -306,11 +307,13 @@ button:disabled {
 .hover-card[hidden],
 .selection-card[hidden],
 .plans-panel[hidden],
+.exam-panel[hidden],
 .cable-form[hidden] {
   display: none !important;
 }
 
-.plans-panel {
+.plans-panel,
+.exam-panel {
   position: absolute;
   top: var(--ui-top);
   right: var(--ui-gap);
@@ -322,6 +325,231 @@ button:disabled {
   border: 1px solid var(--line);
   overflow: hidden;
   z-index: 2;
+}
+
+.exam-panel {
+  width: min(340px, calc(100vw - 32px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  gap: 0;
+}
+
+.exam-panel .library-head {
+  flex: none;
+}
+
+.duspol-box,
+.scenario-box {
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.duspol-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.duspol-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.duspol-tip-toggle {
+  display: flex;
+  gap: 4px;
+}
+
+.duspol-tip-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: rgba(242, 240, 234, 0.05);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.duspol-tip-btn.active {
+  color: var(--text);
+  border-color: var(--accent);
+  background: rgba(212, 160, 23, 0.12);
+}
+
+.duspol-tips {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.duspol-tip-line {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  word-break: break-all;
+}
+
+.tip-badge {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+}
+
+.tip-badge.tip-1 {
+  color: #3d8bfd;
+  border-color: #3d8bfd;
+}
+
+.tip-badge.tip-2 {
+  color: #c45c4a;
+  border-color: #c45c4a;
+}
+
+.duspol-reading {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.duspol-reading.is-voltage {
+  color: var(--accent);
+}
+
+.duspol-reading.is-cont {
+  color: var(--pe);
+}
+
+.duspol-reading.is-ol {
+  color: var(--muted);
+}
+
+.duspol-detail {
+  margin: 4px 0 8px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.duspol-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.duspol-actions button {
+  flex: 1;
+  appearance: none;
+  border: 1px solid var(--line);
+  background: rgba(242, 240, 234, 0.05);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.duspol-actions button:hover {
+  border-color: var(--accent);
+}
+
+.scenario-select-label {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.scenario-select-label select {
+  width: 100%;
+  background: rgba(242, 240, 234, 0.06);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 6px 8px;
+}
+
+.scenario-goal {
+  margin: 10px 0 6px;
+  font-size: 12px;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.scenario-checks {
+  margin: 0 0 8px;
+  padding: 0 0 0 16px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.scenario-result {
+  margin-top: 10px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.scenario-result.is-pass .scenario-status {
+  color: var(--pe);
+}
+
+.scenario-result.is-fail .scenario-status {
+  color: #c45c4a;
+}
+
+.scenario-status {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.scenario-waste {
+  margin: 0 0 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.scenario-hits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.scenario-hits li span {
+  color: var(--muted);
+}
+
+.scenario-hits .hit {
+  color: var(--pe);
+}
+
+.scenario-hits .err {
+  color: #c45c4a;
+}
+
+.scenario-hits .warn {
+  color: var(--accent);
 }
 
 .plans-toolbar {
@@ -1068,7 +1296,8 @@ button:disabled {
   }
 
   .library-panel,
-  .plans-panel {
+  .plans-panel,
+  .exam-panel {
     width: min(280px, calc(100vw - 32px));
   }
 }
@@ -1134,7 +1363,8 @@ button:disabled {
   }
 
   .library-panel,
-  .plans-panel {
+  .plans-panel,
+  .exam-panel {
     max-height: calc(100vh - var(--ui-top) - var(--ui-bottom) - 16px);
   }
 }
@@ -1153,7 +1383,8 @@ button:disabled {
 
   /* Keep the 3D scene readable: library stays right, detail/setup left. */
   .library-panel,
-  .plans-panel {
+  .plans-panel,
+  .exam-panel {
     width: min(240px, calc(50vw - 20px));
   }
 }

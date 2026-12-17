@@ -29,6 +29,12 @@ import {
   syncTerminalHandlesOnPlaced,
   terminalKey,
 } from "./lib/terminalUtils.ts";
+import { measureBetweenTips } from "./lib/voltageSim.ts";
+import {
+  evaluateScenario,
+  getScenario,
+  PILOT_SCENARIOS,
+} from "./lib/scenarios.ts";
 import { setState, state } from "./state.js";
 import {
   BUILTIN_PLANS,
@@ -134,6 +140,69 @@ function runCircuitCheck(options = {}) {
   return result;
 }
 
+/** Duspol-Messwert aus aktuellen Spitzen + Schaltung aktualisieren. */
+function refreshDuspol() {
+  const components = collectPlacedComponents(placedRoot);
+  const wires = collectKeyedWires(wiring.wires);
+  const reading = measureBetweenTips(
+    components,
+    wires,
+    state.duspolTip1Key,
+    state.duspolTip2Key,
+  );
+  const prev = state.duspolReading;
+  const same =
+    prev &&
+    prev.label === reading.label &&
+    prev.detail === reading.detail &&
+    prev.tip1Key === reading.tip1Key &&
+    prev.tip2Key === reading.tip2Key &&
+    prev.volts === reading.volts;
+  if (!same) setState({ duspolReading: reading });
+  return reading;
+}
+
+/** Aktives Pilot-Szenario gegen den 3D-Aufbau prüfen. */
+function evaluateActiveScenario() {
+  const scenario = getScenario(state.activeScenarioId);
+  if (!scenario) {
+    const empty = {
+      scenarioId: null,
+      passed: false,
+      hits: [],
+      errors: [
+        {
+          kind: "rule",
+          ok: false,
+          label: "Kein Szenario gewählt",
+          detail: "Bitte eines der 5 Pilot-Szenarien auswählen",
+        },
+      ],
+      warnings: [],
+      waste: { wires: [], baseLengthMm: 0, wasteMm: 0, totalWithWasteMm: 0, wastePercent: 0 },
+      circuit: null,
+      summary: "Kein Szenario gewählt",
+      faultStatus: "none",
+    };
+    setState({ scenarioEvalResult: empty, scenarioEvalSummary: empty.summary });
+    return empty;
+  }
+  const components = collectPlacedComponents(placedRoot);
+  const wires = collectKeyedWires(wiring.wires);
+  const keys = wires.flatMap((w) => [w.fromKey, w.toKey]);
+  const terminalWorldPositions = collectTerminalWorldPositions(placedRoot, keys);
+  const result = evaluateScenario(scenario, components, wires, {
+    terminalWorldPositions,
+  });
+  setState({
+    scenarioEvalResult: result,
+    scenarioEvalSummary: result.summary,
+    circuitCheckResult: result.circuit,
+    circuitCheckSummary: formatCircuitCheckSummary(result.circuit),
+  });
+  return result;
+}
+
 const importedPlans = [];
 /** @type {'live' | string} */
 let activePlanId = "live-aufbau";
@@ -213,7 +282,16 @@ function applyPreset(id, opts) {
   return true;
 }
 
-bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCheck });
+bindUi({
+  applyPreset,
+  takeoff,
+  selection,
+  plansApi,
+  runCircuitCheck,
+  refreshDuspol,
+  evaluateActiveScenario,
+  scenarios: PILOT_SCENARIOS,
+});
 
 window.addEventListener(
   "keydown",
@@ -275,6 +353,10 @@ window.__pruefwand = {
   validateCircuit,
   runCircuitCheck,
   formatCircuitCheckSummary,
+  refreshDuspol,
+  evaluateActiveScenario,
+  measureBetweenTips,
+  PILOT_SCENARIOS,
   collectPlacedComponents: () => collectPlacedComponents(placedRoot),
   plansApi,
   state,

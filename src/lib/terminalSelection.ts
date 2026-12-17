@@ -181,6 +181,30 @@ export function createTerminalSelection({
   }
 
   function selectKey(key: string | null) {
+    // Prüfung / Duspol: Spitze 1 / Spitze 2 an Klemmen ansetzen
+    if (state.mode === "pruefung" && key) {
+      selectedKey = key;
+      const tip = state.duspolActiveTip === 2 ? 2 : 1;
+      const patch =
+        tip === 1
+          ? {
+              duspolTip1Key: key,
+              duspolActiveTip: 2 as const,
+              selectedTerminalKey: key,
+              wiringFeedback: `Spitze 1 → ${key} · jetzt Spitze 2`,
+            }
+          : {
+              duspolTip2Key: key,
+              duspolActiveTip: 1 as const,
+              selectedTerminalKey: key,
+              wiringFeedback: `Spitze 2 → ${key}`,
+            };
+      applyFeedback();
+      debugLog("duspol", patch);
+      publishState(patch);
+      return;
+    }
+
     // Verdrahtung: Zwei-Klick Start → Ziel
     if (state.mode === "verdrahtung" && key) {
       if (!draftFromKey) {
@@ -237,7 +261,8 @@ export function createTerminalSelection({
     if (
       state.mode !== "verdrahtung" &&
       state.mode !== "betriebsmittel" &&
-      state.mode !== "ansicht"
+      state.mode !== "ansicht" &&
+      state.mode !== "pruefung"
     ) {
       if (hoveredKey) {
         hoveredKey = null;
@@ -275,7 +300,8 @@ export function createTerminalSelection({
     if (
       state.mode !== "verdrahtung" &&
       state.mode !== "betriebsmittel" &&
-      state.mode !== "ansicht"
+      state.mode !== "ansicht" &&
+      state.mode !== "pruefung"
     ) {
       return;
     }
@@ -307,7 +333,8 @@ export function createTerminalSelection({
     if (
       state.mode !== "verdrahtung" &&
       state.mode !== "betriebsmittel" &&
-      state.mode !== "ansicht"
+      state.mode !== "ansicht" &&
+      state.mode !== "pruefung"
     ) {
       return;
     }

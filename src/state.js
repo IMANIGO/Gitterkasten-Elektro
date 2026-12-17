@@ -54,6 +54,22 @@ export const state = {
   circuitCheckSummary: null,
   /** @type {object | null} */
   circuitCheckResult: null,
+  /** @type {string | null} aktives Pilot-Szenario */
+  activeScenarioId: null,
+  /** @type {object | null} */
+  scenarioEvalResult: null,
+  /** @type {string | null} */
+  scenarioEvalSummary: null,
+  /** Duspol-Messspitzen: `${instanceId}:${terminalId}` */
+  /** @type {string | null} */
+  duspolTip1Key: null,
+  /** @type {string | null} */
+  duspolTip2Key: null,
+  /** Welche Spitze als Nächstes gesetzt wird */
+  /** @type {1 | 2} */
+  duspolActiveTip: 1,
+  /** @type {object | null} */
+  duspolReading: null,
   activePlanId: null,
   /** @type {'aufbau' | 'stromlauf' | 'klemmen'} */
   planDocView: "aufbau",

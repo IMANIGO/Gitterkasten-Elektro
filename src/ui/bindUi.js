@@ -47,11 +47,21 @@ const MODE_LABELS = {
   ansicht: "Ansicht",
   betriebsmittel: "Betriebsmittel",
   verdrahtung: "Verdrahtung",
+  pruefung: "Prüfung",
   plaene: "Pläne",
   aufmass: "Aufmaß",
 };
 
-export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCheck }) {
+export function bindUi({
+  applyPreset,
+  takeoff,
+  selection,
+  plansApi,
+  runCircuitCheck,
+  refreshDuspol,
+  evaluateActiveScenario,
+  scenarios = [],
+}) {
   const hoverCard = document.getElementById("hover-card");
   const hoverName = document.getElementById("hover-name");
   const hoverMeta = document.getElementById("hover-meta");
@@ -84,6 +94,17 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
   const planSelect = document.getElementById("plan-select");
   const planDoc = document.getElementById("plan-doc");
   const planFeedback = document.getElementById("plan-feedback");
+  const examPanel = document.getElementById("exam-panel");
+  const scenarioSelect = document.getElementById("scenario-select");
+  const scenarioGoal = document.getElementById("scenario-goal");
+  const scenarioChecks = document.getElementById("scenario-checks");
+  const scenarioResult = document.getElementById("scenario-result");
+  const duspolTip1Label = document.getElementById("duspol-tip1-label");
+  const duspolTip2Label = document.getElementById("duspol-tip2-label");
+  const duspolReading = document.getElementById("duspol-reading");
+  const duspolDetail = document.getElementById("duspol-detail");
+  const duspolTip1Btn = document.getElementById("btn-duspol-tip1");
+  const duspolTip2Btn = document.getElementById("btn-duspol-tip2");
   const statusMode = document.getElementById("status-mode");
   const presetButtons = [...document.querySelectorAll("[data-preset]")];
   const modeButtons = [...document.querySelectorAll("[data-mode]")];
@@ -793,6 +814,144 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
     ?.addEventListener("click", () => {
       triggerCircuitCheck();
     });
+
+  function fillScenarioSelect() {
+    if (!scenarioSelect) return;
+    const prev = state.activeScenarioId;
+    scenarioSelect.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Szenario wählen…";
+    scenarioSelect.appendChild(placeholder);
+    for (const sc of scenarios) {
+      const opt = document.createElement("option");
+      opt.value = sc.id;
+      opt.textContent = `${sc.group}: ${sc.title}`;
+      scenarioSelect.appendChild(opt);
+    }
+    scenarioSelect.value = prev || "";
+  }
+
+  function syncScenarioCopy(id) {
+    const sc = scenarios.find((s) => s.id === id);
+    if (scenarioGoal) {
+      scenarioGoal.textContent = sc
+        ? sc.goal
+        : "Szenario wählen, Aufbau verdrahten, dann Prüfen / Auswerten.";
+    }
+    if (scenarioChecks) {
+      scenarioChecks.innerHTML = "";
+      for (const line of sc?.checks || []) {
+        const li = document.createElement("li");
+        li.textContent = line;
+        scenarioChecks.appendChild(li);
+      }
+    }
+  }
+
+  function renderScenarioResult(result) {
+    if (!scenarioResult) return;
+    if (!result) {
+      scenarioResult.hidden = true;
+      scenarioResult.innerHTML = "";
+      return;
+    }
+    scenarioResult.hidden = false;
+    scenarioResult.classList.toggle("is-pass", result.passed);
+    scenarioResult.classList.toggle("is-fail", !result.passed);
+    const waste = result.waste || {};
+    const hitHtml = (result.hits || [])
+      .slice(0, 8)
+      .map((h) => `<li class="hit">✓ ${escapeHtml(h.label)}${h.detail ? ` <span>${escapeHtml(h.detail)}</span>` : ""}</li>`)
+      .join("");
+    const errHtml = (result.errors || [])
+      .slice(0, 8)
+      .map((h) => `<li class="err">✗ ${escapeHtml(h.label)}${h.detail ? ` <span>${escapeHtml(h.detail)}</span>` : ""}</li>`)
+      .join("");
+    const warnHtml = (result.warnings || [])
+      .slice(0, 4)
+      .map((h) => `<li class="warn">! ${escapeHtml(h.label)}${h.detail ? ` <span>${escapeHtml(h.detail)}</span>` : ""}</li>`)
+      .join("");
+    scenarioResult.innerHTML = `
+      <p class="scenario-status">${result.passed ? "BESTANDEN" : "NICHT BESTANDEN"}</p>
+      <p class="scenario-waste">Verschnitt ${waste.wasteMm ?? 0} mm (${waste.wastePercent ?? 0} %) · Gesamt ${waste.totalWithWasteMm ?? 0} mm</p>
+      <ul class="scenario-hits">${hitHtml}${errHtml}${warnHtml}</ul>
+    `;
+  }
+
+  function escapeHtml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function syncDuspolUi(next) {
+    if (duspolTip1Label) duspolTip1Label.textContent = next.duspolTip1Key || "—";
+    if (duspolTip2Label) duspolTip2Label.textContent = next.duspolTip2Key || "—";
+    duspolTip1Btn?.classList.toggle("active", next.duspolActiveTip !== 2);
+    duspolTip2Btn?.classList.toggle("active", next.duspolActiveTip === 2);
+    const reading = next.duspolReading;
+    if (duspolReading) {
+      duspolReading.textContent = reading?.label || "—";
+      duspolReading.classList.toggle("is-voltage", reading?.kind === "voltage" && (reading?.volts || 0) > 0);
+      duspolReading.classList.toggle("is-cont", reading?.continuity === true);
+      duspolReading.classList.toggle("is-ol", reading?.kind === "open");
+    }
+    if (duspolDetail) {
+      duspolDetail.textContent =
+        reading?.detail ||
+        (next.duspolActiveTip === 2
+          ? "Spitze 2: Klemme anklicken"
+          : "Spitze 1: Klemme anklicken");
+    }
+  }
+
+  fillScenarioSelect();
+  syncScenarioCopy(state.activeScenarioId);
+  let lastDuspolKey = "";
+
+  scenarioSelect?.addEventListener("change", () => {
+    const id = scenarioSelect.value || null;
+    setState({
+      activeScenarioId: id,
+      scenarioEvalResult: null,
+      scenarioEvalSummary: null,
+    });
+    syncScenarioCopy(id);
+    renderScenarioResult(null);
+  });
+
+  document.getElementById("btn-scenario-eval")?.addEventListener("click", () => {
+    if (typeof evaluateActiveScenario !== "function") return;
+    const result = evaluateActiveScenario();
+    renderScenarioResult(result);
+  });
+
+  duspolTip1Btn?.addEventListener("click", () => {
+    setState({ duspolActiveTip: 1 });
+  });
+  duspolTip2Btn?.addEventListener("click", () => {
+    setState({ duspolActiveTip: 2 });
+  });
+  document.getElementById("btn-duspol-clear")?.addEventListener("click", () => {
+    setState({
+      duspolTip1Key: null,
+      duspolTip2Key: null,
+      duspolActiveTip: 1,
+      duspolReading: null,
+    });
+    if (typeof refreshDuspol === "function") refreshDuspol();
+  });
+  document.getElementById("btn-duspol-swap")?.addEventListener("click", () => {
+    setState({
+      duspolTip1Key: state.duspolTip2Key,
+      duspolTip2Key: state.duspolTip1Key,
+    });
+    if (typeof refreshDuspol === "function") refreshDuspol();
+  });
+
   coverVisibleInput?.addEventListener("change", () => {
     const object = selection?.getSelected?.();
     if (object?.userData?.kind !== "distributionBoard") return;
@@ -1144,6 +1303,7 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
     libraryPanel.hidden = !showLibrary;
     takeoffCard.hidden = next.mode !== "aufmass";
     cableForm.hidden = next.mode !== "verdrahtung";
+    if (examPanel) examPanel.hidden = next.mode !== "pruefung";
     if (plansPanel) {
       const showPlans = next.mode === "plaene";
       const wasHidden = plansPanel.hidden;
@@ -1224,6 +1384,14 @@ export function bindUi({ applyPreset, takeoff, selection, plansApi, runCircuitCh
           next.circuitCheckResult,
         );
       }
+    } else if (next.mode === "pruefung") {
+      const duspolKey = `${next.duspolTip1Key || ""}|${next.duspolTip2Key || ""}|${next.placedCount}|${next.wireCount}`;
+      if (duspolKey !== lastDuspolKey) {
+        lastDuspolKey = duspolKey;
+        if (typeof refreshDuspol === "function") refreshDuspol();
+      }
+      syncDuspolUi(next);
+      if (next.scenarioEvalResult) renderScenarioResult(next.scenarioEvalResult);
     }
 
     if (statusMode) {

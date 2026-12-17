@@ -34,6 +34,7 @@
           <button type="button" class="active" data-mode="ansicht">Ansicht</button>
           <button type="button" data-mode="betriebsmittel">Betriebsmittel</button>
           <button type="button" data-mode="verdrahtung">Verdrahtung</button>
+          <button type="button" data-mode="pruefung">Prüfung</button>
           <button type="button" data-mode="plaene">Pläne</button>
           <button type="button" data-mode="aufmass">Aufmaß</button>
         </div>
@@ -186,6 +187,45 @@
           <p class="kicker takeoff-sub">Leitungen</p>
           <ul id="takeoff-cables"></ul>
         </div>
+      </aside>
+
+      <aside class="exam-panel" id="exam-panel" hidden>
+        <header class="library-head">
+          <p class="kicker">Prüfung</p>
+          <h2>Duspol &amp; Szenarien</h2>
+          <p class="library-hint" id="exam-hint">2-poliger Duspol an Klemmen · 5 Pilot-Szenarien auswerten</p>
+        </header>
+
+        <section class="duspol-box" aria-label="Virtueller Duspol">
+          <div class="duspol-head">
+            <p class="duspol-title">2-Pol-Duspol</p>
+            <div class="duspol-tip-toggle" role="group" aria-label="Aktive Messspitze">
+              <button type="button" id="btn-duspol-tip1" class="duspol-tip-btn active" data-tip="1">Spitze 1</button>
+              <button type="button" id="btn-duspol-tip2" class="duspol-tip-btn" data-tip="2">Spitze 2</button>
+            </div>
+          </div>
+          <div class="duspol-tips">
+            <p class="duspol-tip-line"><span class="tip-badge tip-1">1</span> <span id="duspol-tip1-label">—</span></p>
+            <p class="duspol-tip-line"><span class="tip-badge tip-2">2</span> <span id="duspol-tip2-label">—</span></p>
+          </div>
+          <p class="duspol-reading" id="duspol-reading">—</p>
+          <p class="duspol-detail" id="duspol-detail">Klemme anklicken = Spitze setzen</p>
+          <div class="duspol-actions">
+            <button type="button" id="btn-duspol-clear">Spitzen lösen</button>
+            <button type="button" id="btn-duspol-swap">1 ↔ 2 tauschen</button>
+          </div>
+        </section>
+
+        <section class="scenario-box" aria-label="Pilot-Szenarien">
+          <label class="scenario-select-label">
+            Szenario
+            <select id="scenario-select"></select>
+          </label>
+          <p class="scenario-goal" id="scenario-goal"></p>
+          <ul class="scenario-checks" id="scenario-checks"></ul>
+          <button type="button" id="btn-scenario-eval" class="circuit-check-btn">Prüfen / Auswerten</button>
+          <div class="scenario-result" id="scenario-result" hidden></div>
+        </section>
       </aside>
 
       <aside class="plans-panel" id="plans-panel" hidden>
